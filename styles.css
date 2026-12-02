@@ -360,3 +360,125 @@ main{display:block}
 @media (max-width:380px){.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}.tiles-pick{grid-template-columns:repeat(4,minmax(0,1fr))}.three{grid-template-columns:1fr 1fr}.three .fld:last-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .cur-row .chip[aria-checked="true"]{background:var(--jungle);color:var(--on-jungle);box-shadow:none}
+
+/* =====================================================================
+   JOURNAL THEME — a travel notebook: lined paper, handwriting, washi tape,
+   stamps; the home screen is an adventure map to takeoff.
+   ===================================================================== */
+:root{
+  --bg:#F2E9D5; --surface:#FFFBF0; --sunk:#EBDFC6; --ink:#3B2A1C; --muted:#86705A; --line:#DECDAE;
+  --jungle:#3E4A2F; --jungle-2:#56653F; --on-jungle:#F6EEDB;
+  --mango:#E3871C; --mango-soft:#F8E2C2; --mango-ink:#3B1D02;
+  --coral:#CF5236; --coral-soft:#F6D9CE;
+  --lagoon:#2D8676; --lagoon-soft:#D6EBE3;
+  --indigo:#4A55B0; --indigo-soft:#DEE0F3;
+  --rule:rgb(70 110 160/.12); --margin-line:rgb(207 82 54/.22);
+  --hand:"Amatic SC","Secular One",cursive;
+  --paper-shadow:0 1px 0 var(--line),0 8px 16px -12px rgb(70 45 20/.55);
+  --lift:var(--paper-shadow);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17130E; --surface:#231D15; --sunk:#1B1610; --ink:#F0E5CF; --muted:#A8957B; --line:#3B3126;
+  --jungle:#2C3522; --jungle-2:#3B4830; --on-jungle:#F0E5CF;
+  --mango:#F09A3A; --mango-soft:#3A2814; --mango-ink:#2A1400;
+  --coral:#EE6E52; --coral-soft:#3A1C14;
+  --lagoon:#3BB09D; --lagoon-soft:#13302A;
+  --indigo:#8790EA; --indigo-soft:#1F2244;
+  --rule:rgb(240 229 207/.05); --margin-line:rgb(238 110 82/.16);
+  --paper-shadow:0 1px 0 rgb(0 0 0/.4);
+  --lift:var(--paper-shadow)}}
+
+/* lined notebook paper with a red margin line on the right (Hebrew notebooks) */
+body{background-color:var(--bg);
+  background-image:linear-gradient(90deg,transparent calc(100% - 30px),var(--margin-line) calc(100% - 30px) calc(100% - 28px),transparent calc(100% - 28px)),
+                   repeating-linear-gradient(180deg,transparent 0 31px,var(--rule) 31px 32px);
+  background-attachment:fixed}
+.topbar{background:linear-gradient(var(--bg) 70%,transparent)}
+
+/* handwriting for headings */
+h1,h2,h3,.hello,.card-h,.set-h,.pick-btn b,.wordmark b,.pocket-h b,.stamp,.pass-route,.count b,.lbl b,.auth-brand h1{font-family:var(--hand);font-weight:700;letter-spacing:.01em}
+.hello{font-size:2.5rem;line-height:1}
+.view-h h1{font-size:2.9rem;line-height:1}
+.card-h{font-size:1.9rem;margin-bottom:8px}
+.list-h h2{font-size:2rem}
+.sheet-h h2{font-size:2.2rem}
+.set-h{font-size:1.55rem}
+.set-h small{font-family:var(--body);letter-spacing:0}
+.pick-btn b{font-size:1.9rem;line-height:1}
+.wordmark b{font-size:1.7rem}
+.pocket-h b{font-size:1.6rem;line-height:1}
+.pack-txt h1{font-size:1.8rem}
+.auth-brand h1{font-size:3.2rem}
+
+/* paper cards */
+.card,.pocket,.set-group,.stat,.doc,.slider,.tp,.receipt{border:1px solid var(--line);box-shadow:var(--paper-shadow)}
+.card,.pocket,.set-group,.slider{border-radius:8px}
+.stat{border-radius:6px}
+.stats .stat:nth-child(odd){transform:rotate(-.7deg)}
+.stats .stat:nth-child(even){transform:rotate(.8deg)}
+.doc{border-radius:6px}
+.docs .doc:nth-child(odd){transform:rotate(-1deg)}
+.docs .doc:nth-child(even){transform:rotate(1.1deg)}
+.receipt{border-bottom:0}
+
+/* washi tape */
+.tape{position:relative;overflow:visible}
+.tape::after{content:"";position:absolute;top:-11px;left:50%;width:92px;height:22px;transform:translateX(-50%) rotate(-3deg);pointer-events:none;
+  background:color-mix(in srgb,var(--mango) 42%,transparent);
+  background-image:repeating-linear-gradient(90deg,transparent 0 7px,rgb(255 255 255/.22) 7px 9px);
+  clip-path:polygon(2% 0,98% 6%,100% 100%,0 94%)}
+.tape.lagoon::after{background-color:color-mix(in srgb,var(--lagoon) 40%,transparent)}
+.tape.coral::after{background-color:color-mix(in srgb,var(--coral) 40%,transparent);left:auto;right:18px;transform:rotate(4deg)}
+.tape.indigo::after{background-color:color-mix(in srgb,var(--indigo) 38%,transparent);left:24px;transform:rotate(-5deg)}
+
+/* journal cover pass */
+.pass{border-radius:10px;box-shadow:0 14px 26px -16px rgb(40 30 10/.7)}
+.pass::after{content:"";position:absolute;inset:7px;border:1.5px dashed rgb(255 255 255/.28);border-radius:6px;pointer-events:none}
+.pass-route{font-size:clamp(2rem,9vw,2.7rem)}
+.count b{font-size:4.4rem;line-height:.8}
+
+/* notebook checklist */
+.item+.item{border-top:1px dashed var(--line)}
+.check{border-radius:5px 8px 6px 9px;border:2.2px solid color-mix(in srgb,var(--ink) 55%,transparent);transform:rotate(-2deg)}
+.check:checked{border-color:var(--mango)}
+.item.done label{text-decoration-thickness:2.5px;text-decoration-color:var(--mango)}
+.pocket-ico{border-radius:50%}
+
+/* stamps feel inked */
+.stamp{font-size:1.15rem;padding:0 10px;border-width:2.5px;border-radius:6px;opacity:.9}
+
+/* tab bar = notebook edge */
+.tabbar{border-radius:14px 14px 0 0;border-top:1.5px dashed var(--line)}
+.fab{border-radius:50%;transform:rotate(-4deg)}
+.fab:active{transform:scale(.92) rotate(86deg)}
+.btn{border-radius:10px}
+.btn.big{border-radius:12px}
+.pick-btn,.amount{border-radius:10px}
+.pick-btn:nth-child(odd){transform:rotate(-.6deg)}
+.pick-btn:nth-child(even){transform:rotate(.6deg)}
+
+/* ---------- adventure map ---------- */
+.map{position:relative;aspect-ratio:320/440;margin:4px -6px 0;border-radius:6px;
+  background:radial-gradient(circle at 20% 15%,color-mix(in srgb,var(--mango) 9%,transparent),transparent 45%),radial-gradient(circle at 85% 80%,color-mix(in srgb,var(--lagoon) 10%,transparent),transparent 45%)}
+.map>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.map .trail{fill:none;stroke:var(--muted);stroke-width:3;stroke-dasharray:1 10;stroke-linecap:round;opacity:.8}
+.map .trail.done{stroke:var(--mango);stroke-dasharray:none;stroke-width:4.5;opacity:1;stroke-dashoffset:0;animation:draw 1.2s ease-out both}
+@keyframes draw{from{stroke-dasharray:0 600}to{stroke-dasharray:600 0}}
+.map .deco{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.45}
+.map .deco-t{font-family:var(--hand);font-weight:700;font-size:15px;fill:var(--muted);opacity:.7}
+.map .x{stroke:var(--coral);stroke-width:3.5;stroke-linecap:round}
+.spot{position:absolute;width:0;height:0;text-decoration:none;color:inherit;z-index:1}
+.spot .pin{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:var(--surface);border:3px solid var(--c);display:grid;place-items:center;color:var(--c);box-shadow:0 6px 12px -8px rgb(0 0 0/.5)}
+.spot .pin svg{width:22px;height:22px;stroke-width:2.2}
+.spot.done .pin{background:var(--c);color:var(--surface)}
+.spot .lbl{position:absolute;top:-24px;width:max-content;max-width:150px;display:flex;flex-direction:column;line-height:1.15}
+.spot.r .lbl{left:32px;text-align:left;align-items:flex-start}
+.spot.l .lbl{right:32px;text-align:right;align-items:flex-end}
+.lbl b{font-size:1.55rem;line-height:1}
+.lbl small{font-size:.8rem;color:var(--muted);font-weight:600}
+.lbl .v{font-family:var(--display);color:var(--c);font-size:1.05rem}
+.spot.here .pin{animation:bob 1.8s ease-in-out infinite;box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 22%,transparent)}
+.spot.here::before{content:"אתה כאן";position:absolute;left:50%;top:-50px;transform:translateX(-50%) rotate(-4deg);white-space:nowrap;
+  font-family:var(--hand);font-weight:700;font-size:1.15rem;background:var(--ink);color:var(--bg);padding:0 8px;border-radius:4px}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@media (max-width:360px){.spot .lbl{max-width:118px}.lbl b{font-size:1.35rem}}

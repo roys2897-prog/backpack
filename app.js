@@ -72,7 +72,7 @@ const hDate = (s,o={day:"numeric",month:"short"}) => s?new Date(s+"T00:00").toLo
 const ym = s => (s||"").slice(0,7);
 const sum = (a,f) => a.reduce((s,x)=>s+(+f(x)||0),0);
 const clamp = (v,a=0,b=1) => Math.max(a,Math.min(b,v));
-function el(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k==="style"&&typeof v==="object")Object.assign(e.style,v);else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?"":v)}for(const c of kids)if(c!=null&&c!==false)e.append(c);return e}
+function el(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k==="style"&&typeof v==="object")for(const[sk,sv]of Object.entries(v)){if(sk.startsWith("--"))e.style.setProperty(sk,sv);else e.style[sk]=sv}else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?"":v)}for(const c of kids)if(c!=null&&c!==false)e.append(c);return e}
 function ico(name){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","i");s.setAttribute("aria-hidden","true");const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",ICONS[name]||ICONS.dots);s.append(p);return s}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2300)}
 function status(m){$("status").textContent=m||"";$("status").hidden=!m}
@@ -231,12 +231,7 @@ function renderHome(){
     {c:"--mango",p:pp,icon:"pack",t:"התרמיל",s:tasks.length?(done===tasks.length?"הכל ארוז":`עוד ${tasks.length-done} דברים לסדר`):"אין משימות",v:Math.round(pp*100)+"%",href:"#prep"},
     {c:"--indigo",p:docP,icon:"passport",t:"תיק המסמכים",s:docs.length?(warnDocs.length?`${warnDocs.length} דורשים טיפול`:`${docs.length} מסמכים, הכל תקין`):"עוד לא הועלו מסמכים",v:docs.length?String(docs.length):"",href:"#docs"},
     {c:"--coral",p:takeoffP,icon:"takeoff",t:"המראה",s:S.start?hDate(S.start,{weekday:"long",day:"numeric",month:"long"}):"עוד לא נקבע תאריך",v:S.start&&T.t<S.start?`${dayDiff(T.t,S.start)} ימים`:"",href:S.start?"#home":"#settings"}];
-  $("route").replaceChildren(...stops.map(st=>el("li",{},el("a",{class:"stop"+(st.p>=1?" done":""),href:st.href,style:{"--c":cssVar(st.c),"--p":Math.round(st.p*100)}},
-    el("span",{class:"ring"},st.p>=1?ico("check"):ico(st.icon)),
-    el("span",{class:"stop-t"},el("b",{text:st.t}),el("small",{text:st.s})),
-    el("span",{class:"stop-v",text:st.v})))));
-  // fix list semantics: style the li wrapper like a stop
-  $("route").querySelectorAll("li").forEach(li=>{li.style.display="contents"});
+  renderMap([{c:"--jungle",p:1,icon:"check",t:"יוצאים לדרך",s:"ההחלטה התקבלה",v:"",href:"#settings"},stops[1],stops[2],stops[0],stops[3]]);
 
   const al=[];
   warnDocs.forEach(d=>{const s=docState(d);al.push([s.cls,`${d.title}: ${s.text==="פחות מ-6 חודשים"?"הדרכון צריך להיות בתוקף 6 חודשים אחרי החזרה":s.text}`,"#docs"])});
@@ -255,6 +250,25 @@ async function toggleTask(t,cb){const done=cb.checked;t.done=done;cb.classList.r
   const cat=t.cat||"אחר",items=tasks.filter(x=>(x.cat||"אחר")===cat);if(done&&items.every(x=>x.done))justPacked.add(cat);
   setTimeout(changed,done?260:0);
   if(!(await run(sb.from("tasks").update({done}).eq("id",t.id)))){t.done=!done;changed()}}
+// adventure map: stations bottom→top along a winding trail
+const MAP_PTS=[[22,90],[70,74],[28,55],[72,36],[40,12]];
+const MAP_SEGS=["M70 396 C180 400 260 360 224 326","M224 326 C188 292 60 270 90 242","M90 242 C120 214 270 190 230 158","M230 158 C190 126 120 70 128 53"];
+const MAP_DECO=`<path class="deco" d="M252 128 l18 -26 l14 18 l10 -12 l18 26z"/><path class="deco" d="M264 110 l6 -8 l5 6"/>
+<path class="deco" d="M292 300 v-34 M292 266 q-14 -4 -22 6 M292 266 q14 -6 22 4 M292 266 q-6 -12 -18 -14 M292 266 q8 -12 20 -12"/>
+<path class="deco" d="M200 420 q10 -6 20 0 t20 0 t20 0 M230 432 q10 -6 20 0 t20 0"/>
+<path class="deco" d="M150 300 q6 -5 12 0 t12 0"/>
+<g class="deco" transform="translate(40 52)"><circle r="16"/><path d="M0 -24 L4 -4 L0 0 L-4 -4Z M0 24 L4 4 L0 0 L-4 4Z M-24 0 L-4 -4 L0 0 L-4 4Z M24 0 L4 -4 L0 0 L4 4Z"/></g>
+<text class="deco-t" x="40" y="96" text-anchor="middle">צפון</text>
+<path class="x" d="M150 26 l12 12 M162 26 l-12 12"/>`;
+function renderMap(st){
+  const here=st.findIndex(s=>s.p<1);
+  const svg=`<svg viewBox="0 0 320 440" aria-hidden="true">${MAP_DECO}${MAP_SEGS.map((d,k)=>`<path class="trail${st[k+1]?.p>=1?" done":""}" d="${d}"/>`).join("")}</svg>`;
+  const box=$("route");box.innerHTML=svg;
+  st.forEach((s,k)=>{const [x,y]=MAP_PTS[k];
+    box.append(el("a",{class:"spot "+(x<50?"r":"l")+(s.p>=1?" done":"")+(k===here?" here":""),href:s.href,style:{left:x+"%",top:y+"%","--c":cssVar(s.c)},"aria-label":`${s.t}: ${s.s}`},
+      el("span",{class:"pin"},s.p>=1?ico("check"):ico(s.icon)),
+      el("span",{class:"lbl"},el("b",{text:s.t}),el("small",{text:s.s}),s.v&&s.p<1?el("span",{class:"v",text:s.v}):null)))});
+}
 function renderPrep(){
   const done=tasks.filter(t=>t.done).length,p=tasks.length?done/tasks.length:0;
   $("packPct").textContent=Math.round(p*100)+"%";

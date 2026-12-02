@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backpack</title>
 <meta name="description" content="הכנות, תקציב, חיסכון ומסמכים לטיול">
-<meta name="theme-color" content="#123B33">
+<meta name="theme-color" content="#3E4A2F">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Backpack">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Secular+One&family=Assistant:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Secular+One&family=Assistant:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -67,14 +67,14 @@
       </div>
     </article>
 
-    <article class="card" id="todayCard" hidden></article>
+    <article class="card tape lagoon" id="todayCard" hidden></article>
 
-    <article class="card">
-      <h2 class="card-h">הדרך להמראה</h2>
-      <ol class="route" id="route"></ol>
+    <article class="card tape">
+      <h2 class="card-h">מפת המסע</h2>
+      <div class="map" id="route"></div>
     </article>
 
-    <article class="card" id="alertCard" hidden>
+    <article class="card tape coral" id="alertCard" hidden>
       <h2 class="card-h">שימו לב</h2>
       <div class="alerts" id="alerts"></div>
     </article>
@@ -121,7 +121,7 @@
     </div>
 
     <div id="earnPane" hidden>
-      <article class="card jar-card">
+      <article class="card jar-card tape indigo">
         <svg class="jar" viewBox="0 0 100 130" aria-hidden="true">
           <defs><clipPath id="jarClip"><path d="M18 34 h64 a8 8 0 0 1 8 8 v68 a14 14 0 0 1 -14 14 h-52 a14 14 0 0 1 -14 -14 v-68 a8 8 0 0 1 8 -8z"/></clipPath></defs>
           <rect x="26" y="14" width="48" height="14" rx="5" class="jar-lid"/>
