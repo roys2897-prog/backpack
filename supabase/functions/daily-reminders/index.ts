@@ -13,7 +13,16 @@ const cors = {
 };
 
 webpush.setVapidDetails(APP_URL, Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+// Newer projects use "sb_secret_..." keys (SUPABASE_SECRET_KEYS); older ones the legacy service_role JWT.
+function adminKey(): string {
+  try {
+    const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    const v = k.default || Object.values(k)[0];
+    if (typeof v === "string" && v) return v;
+  } catch (_) { /* fall back */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+}
+const db = createClient(Deno.env.get("SUPABASE_URL")!, adminKey(), { auth: { persistSession: false } });
 
 // Israel date; good enough for a once-a-day nudge
 const todayStr = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
@@ -77,14 +86,19 @@ Deno.serve(async (req) => {
 
   // Test button in the app: one notification to that one device
   if (typeof body?.test === "string") {
-    const { data: sub } = await db.from("push_subs").select("*").eq("endpoint", body.test).maybeSingle();
-    if (!sub) return new Response(JSON.stringify({ ok: false }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+    const { data: sub, error } = await db.from("push_subs").select("*").eq("endpoint", body.test).maybeSingle();
+    if (error) console.error("db error", error.message);
+    if (!sub) return new Response(JSON.stringify({ ok: false, reason: error ? "db" : "not-found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
     const ok = await send(sub, { title: "Backpack 🎒", body: "ההתראות עובדות! מעכשיו תקבלו כאן תזכורות לטיול.", url: "#home" });
     return new Response(JSON.stringify({ ok }), { headers: { ...cors, "Content-Type": "application/json" } });
   }
 
   // Daily run: each device gets at most one reminder per day (safe to call more than once)
-  const { data: subs } = await db.from("push_subs").select("*").or(`last_sent.is.null,last_sent.lt.${t}`);
+  const { data: subs, error: subsErr } = await db.from("push_subs").select("*").or(`last_sent.is.null,last_sent.lt.${t}`);
+  if (subsErr) {
+    console.error("db error", subsErr.message);
+    return new Response(JSON.stringify({ ok: false, reason: "db" }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+  }
   const byUser = new Map<string, any[]>();
   for (const s of subs || []) byUser.set(s.user_id, [...(byUser.get(s.user_id) || []), s]);
   let sent = 0;
