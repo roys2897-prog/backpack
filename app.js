@@ -742,13 +742,33 @@ $("entryForm").addEventListener("submit",async e=>{e.preventDefault();
   }finally{if(!saved&&up.length)sb.storage.from("docs").remove(up);btn.disabled=false;btn.textContent=ed?"שמירת השינויים":"שמירה ביומן"}});
 
 // place on the route
-function prepPlace(){$("plName").value=editing?.name||"";$("plHint").hidden=!!editing;
+// place suggestions while typing (Open-Meteo geocoding: free, no key, made for search-as-you-type)
+let plPick=null,plT=0,plSeq=0;
+const flagOf=c=>/^[A-Z]{2}$/.test(c||"")?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):"📍";
+async function suggestPlaces(q){
+  const my=++plSeq,cc=$("plCountry").value;
+  const ask=async c=>{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=he&format=json&name=${encodeURIComponent(q)}${c?"&countryCode="+c:""}`);
+    if(!r.ok)return[];const j=await r.json();return (j.results||[]).filter(x=>x.feature_code!=="PCLI"&&x.latitude!=null)};
+  try{let rs=await ask(cc);if(!rs.length&&cc)rs=await ask("");
+    if(my!==plSeq||$("plName").value.trim()!==q)return;
+    $("plSugg").replaceChildren(...rs.map(x=>el("button",{class:"sugg-i",type:"button",role:"option",onclick:()=>pickPlace(x)},
+      el("span",{class:"sugg-f",text:flagOf(x.country_code)}),el("span",{class:"sugg-t"},el("b",{text:x.name}),el("small",{text:[x.admin1&&x.admin1!==x.name?x.admin1:"",x.country].filter(Boolean).join(", ")})))));
+    $("plSugg").hidden=!rs.length}
+  catch(e){$("plSugg").hidden=true}}
+function pickPlace(x){$("plName").value=x.name;$("plSugg").hidden=true;$("plCountry").value=COUNTRIES[x.country_code]?x.country_code:"";
+  plPick={name:x.name,lat:+(+x.latitude).toFixed(4),lng:+(+x.longitude).toFixed(4)};$("plName").focus({preventScroll:true})}
+$("plName").addEventListener("input",()=>{plPick=null;clearTimeout(plT);const q=$("plName").value.trim();
+  if(q.length<2||!navigator.onLine){plSeq++;$("plSugg").hidden=true;return}plT=setTimeout(()=>suggestPlaces(q),300)});
+$("plCountry").addEventListener("change",()=>{const q=$("plName").value.trim();if(q.length>=2&&!plPick)suggestPlaces(q)});
+$("plName").addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("plSugg").hidden){e.stopPropagation();$("plSugg").hidden=true}});
+const plCoords=name=>plPick&&plPick.name===name?{lat:plPick.lat,lng:plPick.lng}:null;
+function prepPlace(){$("plName").value=editing?.name||"";$("plHint").hidden=!!editing;plPick=null;plSeq++;$("plSugg").hidden=true;
   const last=[...places()].reverse().find(p=>ctry(p.country));
   $("plCountry").replaceChildren(el("option",{value:"",text:"בחרו מדינה…"}),...CTRY_SORTED().map(c=>el("option",{value:c,text:`${COUNTRIES[c][0]} ${COUNTRIES[c][1]}`})));
   $("plCountry").value=editing?(editing.country||""):(last?.country||"")}
 $("placeForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("plName").value.trim();if(!name){$("plName").focus();return}
-  const ed=editing;if(ed){if(await saveSettings({...S,places:places().map(x=>{if(x!==ed)return x;const country=$("plCountry").value;if(x.name===name&&(x.country||"")===country)return x;const {lat,lng,noGeo,...rest}=x;return{...rest,name,country}})},"היעד עודכן"))closeSheet();return}
-  if(await saveSettings({...S,places:[...places(),{id:uid(),name,country:$("plCountry").value,visited:false,date:""}]},`${name} נוסף למסלול`)){closeSheet();go("journal")}});
+  const ed=editing;if(ed){if(await saveSettings({...S,places:places().map(x=>{if(x!==ed)return x;const country=$("plCountry").value;const co=plCoords(name);if(x.name===name&&(x.country||"")===country&&!co)return x;const {lat,lng,noGeo,...rest}=x;return{...rest,name,country,...(co||{})}})},"היעד עודכן"))closeSheet();return}
+  if(await saveSettings({...S,places:[...places(),{id:uid(),name,country:$("plCountry").value,...(plCoords(name)||{}),visited:false,date:""}]},`${name} נוסף למסלול`)){closeSheet();go("journal")}});
 
 // welcome: first-time setup (where, when, budget, currency)
 let wRegion="";
@@ -1129,22 +1149,25 @@ function loadLeaflet(){
   leafletP=loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=").catch(e=>{leafletP=null;throw e});
   return leafletP}
 async function geocode(p){
-  const q=(p.name||"").replace(/[׳']/g,"'").trim();if(!q)return null;
-  const base="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=he,en&q="+encodeURIComponent(q);
-  for(const u of p.country?[base+"&countrycodes="+p.country.toLowerCase(),base]:[base]){
-    try{const r=await fetch(u,{headers:{Accept:"application/json"}});if(!r.ok)continue;const j=await r.json();
-      if(j[0])return{lat:+(+j[0].lat).toFixed(4),lng:+(+j[0].lon).toFixed(4)}}catch(e){}
-    await new Promise(r=>setTimeout(r,1100))}
+  const q=(p.name||"").replace(/[׳']/g,"'").replace(/\s+/g," ").trim();if(!q)return null;
+  const cc=/^[A-Z]{2}$/.test(p.country||"")?p.country:"",first=q.split(/[,(\-–/]/)[0].trim();
+  const names=[...new Set([q,first].filter(x=>x&&x.length>1))],pick=(a,b)=>({lat:+(+a).toFixed(4),lng:+(+b).toFixed(4)});
+  const om=async(n,c)=>{try{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=he&format=json&name=${encodeURIComponent(n)}${c?"&countryCode="+c:""}`);
+    if(!r.ok)return null;const x=(await r.json()).results?.[0];return x&&x.latitude!=null?pick(x.latitude,x.longitude):null}catch(e){return null}};
+  const nm=async(n,c)=>{try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=he,en&q="+encodeURIComponent(n)+(c?"&countrycodes="+c.toLowerCase():""),{headers:{Accept:"application/json"}});
+    if(!r.ok)return null;const j=await r.json();return j[0]?pick(j[0].lat,j[0].lon):null}catch(e){return null}};
+  for(const n of names){let g=await om(n,cc);if(!g&&cc)g=await om(n,"");if(g)return g}
+  for(const n of names){for(const c of cc?[cc,""]:[""]){const g=await nm(n,c);if(g)return g;await new Promise(r=>setTimeout(r,1100))}}
   return null}
 function closeMap(){$("mapView").hidden=true;document.body.classList.remove("book-open")}
 async function openMap(){
   $("mapView").hidden=false;document.body.classList.add("book-open");const msg=t=>$("mapMsg").textContent=t||"";msg("");
   if(!navigator.onLine){msg("המפה צריכה חיבור לאינטרנט");return}
   try{await loadLeaflet()}catch(e){console.error(e);msg("לא הצלחנו לטעון את המפה. נסו שוב בעוד רגע");return}
-  const miss=places().filter(p=>p.lat==null&&!p.noGeo&&p.name);
+  const miss=places().filter(p=>p.lat==null&&p.name);
   if(miss.length){msg(`מחפש את היעדים על המפה… (${miss.length})`);const found={};
-    for(const p of miss){found[p.id]=await geocode(p)||{noGeo:true};await new Promise(r=>setTimeout(r,1100))}
-    await saveSettings({...S,places:places().map(p=>found[p.id]?{...p,...found[p.id]}:p)})}
+    for(const p of miss)found[p.id]=await geocode(p)||{noGeo:true};
+    await saveSettings({...S,places:places().map(p=>{const f=found[p.id];if(!f)return p;const {noGeo,...rest}=p;return {...rest,...f}})})}
   if($("mapView").hidden)return;
   const ps=places(),pts=ps.filter(p=>p.lat!=null);
   if(!map){map=L.map("mapBox",{zoomControl:true,attributionControl:true});

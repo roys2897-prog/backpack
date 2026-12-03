@@ -366,7 +366,8 @@
 
   <!-- place -->
   <form class="sheet-body" data-sheet="place" id="placeForm" novalidate>
-    <label class="fld"><span>שם היעד</span><input id="plName" maxlength="60" placeholder="בנגקוק"></label>
+    <label class="fld"><span>שם היעד <small>(התחילו להקליד ונציע מקומות · אפשר גם באנגלית)</small></span><input id="plName" maxlength="60" placeholder="בנגקוק" autocomplete="off" role="combobox" aria-controls="plSugg" aria-autocomplete="list"></label>
+    <div class="sugg" id="plSugg" role="listbox" aria-label="הצעות" hidden></div>
     <label class="fld"><span>מדינה <small>(לא חובה · בשביל מידע שימושי ומספרי חירום)</small></span><select id="plCountry"></select></label>
     <p class="eyebrow" id="plHint">היעדים נכנסים למסלול לפי הסדר שבו מוסיפים אותם. כשתגיעו, לחצו על היעד כדי לקבל חותמת.</p>
     <button class="btn big lagoon" type="submit" id="plBtn">הוספה למסלול</button>

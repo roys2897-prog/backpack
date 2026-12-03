@@ -717,3 +717,12 @@ body.book-open{overflow:hidden}
 .pola-more{align-self:center}
 .bphotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
 .bphotos img{margin:0!important;aspect-ratio:1;max-height:none!important}
+
+/* ---- v14: place suggestions ---- */
+.sugg{display:flex;flex-direction:column;margin-top:-6px;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);box-shadow:var(--lift)}
+.sugg-i{display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;cursor:pointer;color:var(--ink);font:inherit}
+.sugg-i:last-child{border-bottom:0}
+.sugg-i:hover,.sugg-i:focus-visible{background:var(--sunk)}
+.sugg-f{font-size:1.3rem;flex:none}
+.sugg-t{display:flex;flex-direction:column;min-width:0}
+.sugg-t small{color:var(--muted);font-weight:600;font-size:.8rem}
