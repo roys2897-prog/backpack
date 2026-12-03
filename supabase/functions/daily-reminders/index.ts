@@ -49,6 +49,14 @@ async function reminderFor(userId: string, t: string): Promise<Msg | null> {
     const more = bks.filter((x: any) => x.date === b.date).length - 1;
     return { title: `${when}: ${BK[b.kind] || "📌"} ${b.title}`.slice(0, 80), body: [b.time ? `בשעה ${b.time}` : "", b.ref ? `מספר הזמנה ${b.ref}` : "", b.note || "", more > 0 ? `ועוד ${more} הזמנות` : ""].filter(Boolean).join(" · ") || "הפרטים באפליקציה", url: "#home" };
   }
+  // visa countdown: 7, 3 and 1 days before the last day, and on the last day
+  const flag = (c: string) => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : "";
+  for (const [code, v] of Object.entries(S.visas && typeof S.visas === "object" ? S.visas : {}) as [string, any][]) {
+    if (!v?.entry || !(+v.days > 0)) continue;
+    const end = new Date(Date.parse(v.entry + "T00:00:00Z") + (+v.days - 1) * 864e5).toISOString().slice(0, 10);
+    const left = dayDiff(t, end);
+    if ([7, 3, 1, 0].includes(left)) return { title: `${flag(code)} ${left === 0 ? "היום היום האחרון בוויזה!" : `הוויזה נגמרת בעוד ${left === 1 ? "יום אחד" : left + " ימים"}`} 🛂`.trim(), body: "תכננו יציאה מהמדינה או הארכת ויזה בזמן.", url: "#home" };
+  }
   if (!S.start) return null;
   const hi = S.name ? `${S.name}, ` : "";
   const d = dayDiff(t, S.start);
@@ -65,6 +73,14 @@ async function reminderFor(userId: string, t: string): Promise<Msg | null> {
 
   const inTrip = d <= 0 && (!S.end || t <= S.end);
   if (inTrip && d < 0) {
+    // Fridays: a short summary of the last 7 days
+    if (new Date(t + "T12:00:00Z").getUTCDay() === 5 && d <= -3) {
+      const from = new Date(Date.parse(t + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
+      const wk = (exp || []).filter((x: any) => x.date >= from && x.date < t && x.cat !== "טיסות").reduce((a: number, x: any) => a + (+x.ils || 0), 0);
+      const pages = (Array.isArray(S.journal) ? S.journal : []).filter((j: any) => j.date >= from && j.date < t).length;
+      const newPl = (Array.isArray(S.places) ? S.places : []).filter((p: any) => p.visited && p.date >= from && p.date < t).length;
+      return { title: "השבוע שלך בטיול 🌏", body: [`הוצאתם ${ils(wk)}`, pages ? `${pages} דפים ביומן` : "עוד לא כתבתם ביומן השבוע", newPl ? `${newPl} מקומות חדשים` : ""].filter(Boolean).join(" · "), url: "#home" };
+    }
     const days = S.end && !S.oneWay ? dayDiff(S.start, S.end) + 1 : 0;
     const flights = (exp || []).filter((x: any) => x.cat === "טיסות").reduce((a: number, x: any) => a + (+x.ils || 0), 0);
     const daily = S.oneWay ? (+S.daily || 0) : S.budget && days ? (S.budget - flights) / days : 0;
@@ -114,7 +130,8 @@ Deno.serve(async (req) => {
     const S = (row.data || {}) as Record<string, any>;
     const journal = (Array.isArray(S.journal) ? S.journal : []).slice()
       .sort((a: any, b: any) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 60);
-    const paths = journal.map((j: any) => j.photo).filter((p: unknown) => typeof p === "string" && p);
+    const pics = (j: any): string[] => (Array.isArray(j.photos) && j.photos.length ? j.photos : j.photo ? [j.photo] : []).filter((p: unknown) => typeof p === "string" && p);
+    const paths = journal.flatMap(pics);
     const urls = new Map<string, string>();
     if (paths.length) {
       const { data: su, error: se } = await db.storage.from("docs").createSignedUrls(paths, 3600);
@@ -124,7 +141,7 @@ Deno.serve(async (req) => {
     return json({
       ok: true, name: S.name || "", route: S.route || "", start: S.start || "", end: S.oneWay ? "" : (S.end || ""), oneWay: !!S.oneWay,
       places: (Array.isArray(S.places) ? S.places : []).map((p: any) => ({ name: p.name || "", country: p.country || "", visited: !!p.visited, date: p.date || "" })),
-      journal: journal.map((j: any) => ({ date: j.date || "", place: j.place || "", text: j.text || "", photo: j.photo ? urls.get(j.photo) || "" : "" })),
+      journal: journal.map((j: any) => ({ date: j.date || "", place: j.place || "", text: j.text || "", photos: pics(j).map((p) => urls.get(p) || "").filter(Boolean) })),
     });
   }
 

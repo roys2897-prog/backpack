@@ -166,6 +166,7 @@ async function loadAll(){
   if(!tr.error)trips=tr.data||[];
   changed();refreshSigned();
   if(!sheetKind&&needsWelcome())openSheet("welcome");
+  loadWeather();
 }
 async function firstRun(){
   const name=(user.user_metadata?.name||"").trim();
@@ -283,7 +284,8 @@ function renderHome(){
   else if(T.inTrip&&T.avg&&T.allowToday&&T.avg>T.allowToday*1.15)al.push(["warn",`הממוצע היומי שלכם (${ils(T.avg)}) גבוה ממה שנשאר ליום (${ils(T.allowToday)})`,"#spend"]);
   if(V.g&&T.before&&V.saved<V.g&&dayDiff(T.t,S.start)<45)al.push(["warn",`עוד ${dayDiff(T.t,S.start)} ימים לטיסה, וחסרים ${ils(V.g-V.saved)} ליעד`,"#earn"]);
   if(T.inTrip&&T.allowToday&&T.spentToday>T.allowToday)al.push(["bad",`היום חרגתם מהתקציב היומי ב-${ils(T.spentToday-T.allowToday)}`,"#spend"]);
-  bookingAlerts().forEach(r=>al.push(r));reminders(T).forEach(r=>al.push(r));
+  visaAlerts().forEach(r=>al.push(r));bookingAlerts().forEach(r=>al.push(r));reminders(T).forEach(r=>al.push(r));
+  renderClock();renderWeather();renderVisaCard();renderWeek(T);
   $("alertCard").hidden=!al.length;
   renderHomeJournal();
   $("alerts").replaceChildren(...al.map(([c,t,h])=>el("a",{class:"alert "+c,href:h},ico("alert"),el("span",{text:t}))));
@@ -333,15 +335,19 @@ function checkBadges(){
 }
 
 /* ================= JOURNAL ================= */
-function photoOf(j){return j.photo?signed.get(j.photo)?.url||"":""}
+const photosOf=j=>Array.isArray(j?.photos)&&j.photos.length?j.photos:j?.photo?[j.photo]:[];
+const urlOf=p=>signed.get(p)?.url||"";
+function photoOf(j){const p=photosOf(j)[0];return p?urlOf(p):""}
+function polaroid(p){const src=urlOf(p);return el(src?"a":"div",{class:"polaroid",href:src||null,target:src?"_blank":null,rel:src?"noopener":null},src?el("img",{src,alt:"",loading:"lazy"}):el("span",{class:"eyebrow",text:"טוען תמונה…"}))}
 function entryCard(j,full){
-  const src=photoOf(j);
+  const ph=photosOf(j);
   return el("article",{class:"page"+(full?"":" mini")},
     el("div",{class:"page-h"},el("b",{text:hDate(j.date,{weekday:"long",day:"numeric",month:"long"})}),j.place?el("span",{class:"page-place"},ico("pin"),j.place):null),
-    j.photo?el(src?"a":"div",{class:"polaroid",href:src||null,target:src?"_blank":null,rel:src?"noopener":null},src?el("img",{src,alt:"",loading:"lazy"}):el("span",{class:"eyebrow",text:"טוען תמונה…"})):null,
+    full&&ph.length>1?el("div",{class:"pola-grid"},...ph.map(polaroid)):ph.length?polaroid(ph[0]):null,
+    !full&&ph.length>1?el("small",{class:"eyebrow pola-more",text:`+${ph.length-1} תמונות`}):null,
     j.text?el("p",{class:"page-t",text:full?j.text:(j.text.length>140?j.text.slice(0,140)+"…":j.text)}):null,
     full?el("div",{class:"page-f"},acts(edBtn("עריכת הדף",()=>openSheet("entry",j)),delBtn("מחיקת הדף",()=>deleteEntry(j)))):null)}
-async function deleteEntry(j){if(await saveSettings({...S,journal:journal().filter(x=>x!==j)},"הדף נמחק")&&j.photo){sb.storage.from("docs").remove([j.photo]);signed.delete(j.photo)}}
+async function deleteEntry(j){const ph=photosOf(j);if(await saveSettings({...S,journal:journal().filter(x=>x!==j)},"הדף נמחק")&&ph.length){sb.storage.from("docs").remove(ph);ph.forEach(p=>signed.delete(p))}}
 function renderHomeJournal(){
   const last=[...journal()].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.id||"").localeCompare(a.id||""))[0];
   $("homeJournal").replaceChildren(last?entryCard(last,false):el("p",{class:"page-t muted",text:"היומן עוד ריק. כל יום בטיול יכול להיות דף, עם כמה מילים ותמונה."}));
@@ -514,7 +520,7 @@ function renderFunds(V){
 /* ================= DOCS ================= */
 async function refreshSigned(){
   if(!sb||!navigator.onLine)return;const now=Date.now();
-  const need=[...docs.map(d=>d.file_path),...journal().map(j=>j.photo)].filter(p=>p&&!(signed.get(p)?.exp>now+60e3));
+  const need=[...docs.map(d=>d.file_path),...journal().flatMap(photosOf)].filter(p=>p&&!(signed.get(p)?.exp>now+60e3));
   if(!need.length)return;
   const {data,error}=await sb.storage.from("docs").createSignedUrls(need,3600);
   if(error){console.error(error);return}
@@ -611,7 +617,7 @@ $("logoutBtn").addEventListener("click",async()=>{const b=$("logoutBtn");
   try{localStorage.removeItem(cacheKey())}catch(_){}await sb.auth.signOut();location.hash=""});
 
 /* ================= SHEETS ================= */
-const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן"};
+const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן",visa:"ספירת ימי ויזה"};
 const EDIT_TITLES={booking:"עריכת הזמנה",expense:"עריכת הוצאה",income:"עריכת הכנסה",fund:"עריכת סכום",entry:"עריכת דף",place:"עריכת יעד",task:"עריכת משימה",doc:"עריכת מסמך"};
 const SUBMIT={booking:["bkBtn","שמירת ההזמנה"],expense:["eBtn","שמירת הוצאה"],income:["iBtn","שמירת הכנסה"],fund:["fBtn","הוספה לקופה"],entry:["jBtn","שמירה ביומן"],place:["plBtn","הוספה למסלול"],task:["tBtn","הוספה לתרמיל"],doc:["dBtn","שמירה בתיק"]};
 let sheetKind=null,lastFocus=null,editing=null;
@@ -620,7 +626,7 @@ function openSheet(kind,item){
   document.querySelectorAll("[data-sheet]").forEach(b=>b.hidden=b.dataset.sheet!==kind);
   $("sheetTitle").textContent=editing?EDIT_TITLES[kind]:SHEET_TITLES[kind];
   if(SUBMIT[kind])$(SUBMIT[kind][0]).textContent=editing?"שמירת השינויים":SUBMIT[kind][1];
-  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases}[kind]||(()=>{}))();
+  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases,visa:prepVisa}[kind]||(()=>{}))();
   $("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;
   const f={booking:"bTitle",expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
   setTimeout(()=>{if(f&&kind!=="doc"&&!editing)$(f).focus({preventScroll:true});else $("sheetClose").focus({preventScroll:true})},kind==="pick"?0:260);
@@ -696,35 +702,44 @@ $("fundForm").addEventListener("submit",async e=>{e.preventDefault();const amoun
   const f={id:Date.now().toString(36),label:$("fLabel").value.trim()||"כסף קיים",amount,cur:fCur,added:today()};
   if(await saveSettings({...S,funds:[...funds(),f]},`${ils(fundIls(f))} נכנסו לקופה 🎉`)){closeSheet();moneyTab="earn";go("earn")}});
 
-// journal entry (stored in settings.journal; photo in the private docs bucket)
-let jPreview=null;
-function jResetDrop(){if(jPreview)URL.revokeObjectURL(jPreview);jPreview=null;$("jDrop").classList.remove("has");$("jDrop").querySelector("img")?.remove();$("jDropLbl").textContent="הוסיפו תמונה מהיום"}
-function prepEntry(){const j=editing;$("jText").value=j?.text||"";$("jFile").value="";$("jDate").value=j?.date||today();jResetDrop();
+// journal entry (stored in settings.journal; up to 4 photos in the private docs bucket)
+const MAXP=4;let jKeep=[],jNew=[];
+const thumb=(src,onDel)=>el("div",{class:"jthumb"},src?el("img",{src,alt:""}):el("span",{text:"📷"}),el("button",{class:"jthumb-x",type:"button","aria-label":"הסרת התמונה",onclick:onDel},"✕"));
+function jClear(){jNew.forEach(x=>x.url&&URL.revokeObjectURL(x.url));jNew=[];jKeep=[]}
+function drawJPhotos(){
+  jNew.forEach(x=>{if(!x.url)x.url=URL.createObjectURL(x.f)});
+  const n=jKeep.length+jNew.length;
+  $("jThumbs").replaceChildren(...jKeep.map(p=>thumb(urlOf(p),()=>{jKeep=jKeep.filter(x=>x!==p);drawJPhotos()})),
+    ...jNew.map(x=>thumb(x.url,()=>{URL.revokeObjectURL(x.url);jNew=jNew.filter(y=>y!==x);drawJPhotos()})));
+  $("jThumbs").hidden=!n;$("jDrop").hidden=n>=MAXP;$("jDropLbl").textContent=n?`הוספת עוד תמונה (${n}/${MAXP})`:"הוסיפו תמונות מהיום"}
+function prepEntry(){const j=editing;$("jText").value=j?.text||"";$("jFile").value="";$("jDate").value=j?.date||today();
+  jClear();jKeep=[...photosOf(j)];drawJPhotos();
   const vis=places().filter(p=>p.visited),cur=vis[vis.length-1]?.name||places().find(p=>!p.visited)?.name||"";$("jPlace").value=j?(j.place||""):cur;
-  if(j?.photo){$("jDrop").classList.add("has");$("jDropLbl").textContent="יש תמונה · לחצו כדי להחליף";const src=photoOf(j);if(src)$("jDrop").prepend(el("img",{src,alt:""}))}
   $("placeOpts").replaceChildren(...places().map(p=>el("option",{value:p.name})))}
-$("jFile").addEventListener("change",()=>{const f=$("jFile").files[0];jResetDrop();if(!f)return;$("jDrop").classList.add("has");$("jDropLbl").textContent="לחצו כדי להחליף";
-  if(f.type.startsWith("image/")){jPreview=URL.createObjectURL(f);$("jDrop").prepend(el("img",{src:jPreview,alt:""}))}});
+$("jFile").addEventListener("change",()=>{const fs=[...$("jFile").files].filter(f=>f.type.startsWith("image/"));$("jFile").value="";
+  const room=MAXP-jKeep.length-jNew.length;if(fs.length>room)toast(`אפשר עד ${MAXP} תמונות בדף`);
+  jNew.push(...fs.slice(0,Math.max(0,room)).map(f=>({f})));drawJPhotos()});
 async function shrink(file){ // resize big photos to ~1600px JPEG so they upload fast
   try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
     const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
     return await new Promise(r=>c.toBlob(b=>r(b),"image/jpeg",.82))}catch(e){return null}}
 $("entryForm").addEventListener("submit",async e=>{e.preventDefault();
-  const ed=editing,text=$("jText").value.trim(),file=$("jFile").files[0];if(!text&&!file&&!ed?.photo){toast("כתבו משהו או הוסיפו תמונה");$("jText").focus();return}
-  const btn=$("jBtn");btn.disabled=true;btn.textContent="שומר…";let photo=null;
+  const ed=editing,text=$("jText").value.trim();if(!text&&!jKeep.length&&!jNew.length){toast("כתבו משהו או הוסיפו תמונה");$("jText").focus();return}
+  const btn=$("jBtn");btn.disabled=true;btn.textContent="שומר…";const up=[];let saved=false;
   try{
-    if(file){const blob=await shrink(file);if(!blob){toast("את התמונה הזו אי אפשר להעלות. נסו תמונה אחרת");return}
-      photo=`${user.id}/j-${crypto.randomUUID()}.jpg`;
-      const {error}=await sb.storage.from("docs").upload(photo,blob,{contentType:"image/jpeg",upsert:false});
-      if(error){console.error(error);toast(navigator.onLine?"העלאת התמונה נכשלה. נסו שוב":"אין חיבור לאינטרנט");return}}
-    if(ed){const nj={...ed,date:$("jDate").value||today(),place:$("jPlace").value.trim(),text,photo:photo||ed.photo||null};
-      if(await saveSettings({...S,journal:journal().map(x=>x===ed?nj:x)},"הדף עודכן")){closeSheet();if(photo&&ed.photo){sb.storage.from("docs").remove([ed.photo]);signed.delete(ed.photo)}refreshSigned()}
-      else if(photo)sb.storage.from("docs").remove([photo]);
+    for(const x of jNew){const blob=await shrink(x.f);if(!blob){toast("את אחת התמונות אי אפשר להעלות. נסו תמונה אחרת");return}
+      if(jNew.length>1)btn.textContent=`מעלה תמונה ${up.length+1} מתוך ${jNew.length}…`;
+      const path=`${user.id}/j-${crypto.randomUUID()}.jpg`;
+      const {error}=await sb.storage.from("docs").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+      if(error){console.error(error);toast(navigator.onLine?"העלאת התמונה נכשלה. נסו שוב":"אין חיבור לאינטרנט");return}
+      up.push(path)}
+    const photos=[...jKeep,...up],base={date:$("jDate").value||today(),place:$("jPlace").value.trim(),text,photos,photo:photos[0]||null};
+    if(ed){saved=await saveSettings({...S,journal:journal().map(x=>x===ed?{...ed,...base}:x)},"הדף עודכן");
+      if(saved){const gone=photosOf(ed).filter(p=>!photos.includes(p));if(gone.length){sb.storage.from("docs").remove(gone);gone.forEach(p=>signed.delete(p))}jClear();closeSheet();refreshSigned()}
       return}
-    const j={id:uid(),date:$("jDate").value||today(),place:$("jPlace").value.trim(),text,photo};
-    if(await saveSettings({...S,journal:[...journal(),j]},"הדף נשמר ביומן 📔")){closeSheet();go("journal");refreshSigned()}
-    else if(photo)sb.storage.from("docs").remove([photo]);
-  }finally{btn.disabled=false;btn.textContent=ed?"שמירת השינויים":"שמירה ביומן"}});
+    saved=await saveSettings({...S,journal:[...journal(),{id:uid(),...base}]},"הדף נשמר ביומן 📔");
+    if(saved){jClear();closeSheet();go("journal");refreshSigned()}
+  }finally{if(!saved&&up.length)sb.storage.from("docs").remove(up);btn.disabled=false;btn.textContent=ed?"שמירת השינויים":"שמירה ביומן"}});
 
 // place on the route
 function prepPlace(){$("plName").value=editing?.name||"";$("plHint").hidden=!!editing;
@@ -892,18 +907,18 @@ function prepCountry(){
   const row=(ic,title,...k)=>el("div",{class:"ctry-row"},el("span",{text:ic}),el("div",{},el("b",{text:title}),...k));
   const visaTask=`לבדוק ויזה ל${name}`,adTask=`מתאם לשקע ל${name} (סוג ${pl.split(" ").join("/")})`;
   const canCur=curList().includes(cur)&&cur!==S.defaultCur;
-  $("ctryBody").replaceChildren(
+  $("ctryBody").replaceChildren(...[
     row("🚨","מספרי חירום",el("div",{class:"tels"},...nums.map(([l,n])=>telLink(n,l)))),
     row("💱","מטבע",el("p",{text:`${cur} · ${CUR_NAMES[cur]||""}`}),canCur?el("button",{class:"btn sm ghost-b",type:"button",text:`${cur} כמטבע העיקרי`,onclick:async()=>{if(await saveSettings({...S,defaultCur:cur},`המטבע העיקרי עכשיו ${cur}`))prepCountry()}}):null),
     row("🔌","שקעים",el("p",{},"סוג ",el("bdi",{dir:"ltr",text:pl.split(" ").join(", ")}),". "+(fits?"מטען רגיל של טלפון (תקע דק עם 2 פינים) נכנס. למכשיר עם תקע ישראלי של 3 פינים צריך מתאם.":"המטען הישראלי לא נכנס. צריך מתאם."))),
     CTRY_LANG[infoCode]?row("🗣️","מילון קטן",el("p",{text:"12 מילים ומשפטים שימושיים, עם הגייה בעברית."}),el("button",{class:"btn sm ghost-b",type:"button",text:"פתיחת המילון",onclick:()=>openPhrases(CTRY_LANG[infoCode])})):null,
     row("🚗","נהיגה",el("p",{text:side==="L"?"נוהגים בצד שמאל של הכביש. זהירות כשחוצים!":"נוהגים בצד ימין, כמו בארץ."})),
-    row("🛂","ויזה",el("p",{text:"הכללים משתנים, אז כדאי לבדוק לפני שטסים."}),el("a",{class:"link",href:"https://www.google.com/search?q="+encodeURIComponent(`ויזה ${name} דרכון ישראלי`),target:"_blank",rel:"noopener",text:"בדיקת דרישות ויזה לדרכון ישראלי ←"})),
+    row("🛂","ויזה",el("p",{text:"הכללים משתנים, אז כדאי לבדוק לפני שטסים."}),el("a",{class:"link",href:"https://www.google.com/search?q="+encodeURIComponent(`ויזה ${name} דרכון ישראלי`),target:"_blank",rel:"noopener",text:"בדיקת דרישות ויזה לדרכון ישראלי ←"}),visaBlock(infoCode)),
     row("💉","חיסונים",el("p",{text:"קבעו תור במרפאת מטיילים 4–6 שבועות לפני הטיסה. שם יגידו לכם מה צריך ליעד הזה."})),
     el("div",{class:"row-btns ctry-btns"},
       el("button",{class:"btn sm mango",type:"button",text:tasks.some(t=>t.text===visaTask)?"✓ ויזה ברשימה":"+ לבדוק ויזה",onclick:()=>addTaskIfNew("מסמכים",visaTask)}),
       fits?null:el("button",{class:"btn sm mango",type:"button",text:tasks.some(t=>t.text===adTask)?"✓ מתאם ברשימה":"+ מתאם לתרמיל",onclick:()=>addTaskIfNew("ציוד",adTask)})),
-    el("p",{class:"eyebrow",text:"המידע כללי ונכון לזמן הכתיבה. כדאי לוודא כשמגיעים."}));
+    el("p",{class:"eyebrow",text:"המידע כללי ונכון לזמן הכתיבה. כדאי לוודא כשמגיעים."})].filter(Boolean));
 }
 
 /* ================= EMERGENCY CARD (works offline: everything comes from the phone's copy) ================= */
@@ -983,7 +998,7 @@ function renderTrips(){
 }
 async function deleteTrip(t){
   if(!await run(sb.from("trips").delete().eq("id",t.id),"הטיול נמחק מהארכיון"))return;
-  const photos=(t.data?.settings?.journal||[]).map(j=>j.photo).filter(Boolean);
+  const photos=(t.data?.settings?.journal||[]).flatMap(photosOf);
   if(photos.length)sb.storage.from("docs").remove(photos);
   trips=trips.filter(x=>x!==t);saveCache();renderTrips()}
 async function archiveTrip(){
@@ -1022,7 +1037,7 @@ async function openBook(snap){
   const jr=[...(Array.isArray(s.journal)?s.journal:[])].sort((a,b)=>(a.date||"").localeCompare(b.date||""));
   $("bookPages").replaceChildren(el("p",{class:"book-load",text:"מכין את הספר…"}));
   $("book").hidden=false;document.body.classList.add("book-open");$("bookClose").focus({preventScroll:true});
-  await signPaths(jr.map(j=>j.photo));
+  await signPaths(jr.flatMap(photosOf));
   const dates=[...ex.map(x=>x.date),...jr.map(j=>j.date)].filter(Boolean).sort(),t=today();
   const from=s.start||dates[0]||"";let to=(s.end&&!s.oneWay?s.end:"")||dates[dates.length-1]||"";
   if(from&&to>t&&from<=t)to=t;
@@ -1043,9 +1058,9 @@ async function openBook(snap){
       top?el("p",{text:`הכי הרבה כסף הלך על ${top[0]}: ${ils(top[1])} (${Math.round(top[1]/(total||1)*100)}%)`}):null,
       big?el("p",{text:`היום הכי יקר: ${hDate(big[0],{weekday:"long",day:"numeric",month:"long"})}, ${ils(big[1])}`}):null),
     ps.length?page("",el("h2",{text:"המסלול"}),el("ol",{class:"broute"},...ps.map(p=>el("li",{class:p.visited?"on":""},el("span",{text:ctry(p.country)?.[0]||"📍"}),el("b",{text:p.name}),el("small",{text:p.visited?(p.date?"✓ "+hDate(p.date,{day:"numeric",month:"numeric"}):"✓"):"לא הגעתי"}))))):"",
-    page("bjournal",el("h2",{text:"היומן"}),...(jr.length?jr.map(j=>{const u=j.photo?signed.get(j.photo)?.url:"";
+    page("bjournal",el("h2",{text:"היומן"}),...(jr.length?jr.map(j=>{const us=photosOf(j).map(urlOf).filter(Boolean);
       return el("article",{class:"bentry"},el("div",{class:"bentry-h"},el("b",{text:hDate(j.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}),j.place?el("span",{text:"📍 "+j.place}):null),
-        u?el("img",{src:u,alt:""}):null,j.text?el("p",{text:j.text}):null)}):[el("p",{class:"muted",text:"אין דפים ביומן."})]),
+        us.length>1?el("div",{class:"bphotos"},...us.map(u=>el("img",{src:u,alt:""}))):us.length?el("img",{src:us[0],alt:""}):null,j.text?el("p",{text:j.text}):null)}):[el("p",{class:"muted",text:"אין דפים ביומן."})]),
       el("p",{class:"bend",text:"נוצר ב-Backpack 🎒"})));
 }
 function closeBook(){$("book").hidden=true;document.body.classList.remove("book-open")}
@@ -1242,6 +1257,88 @@ $("sTheme").value=themeMode();
 $("sTheme").addEventListener("change",()=>{try{localStorage.setItem("bp:theme",$("sTheme").value)}catch(e){}applyTheme();toast("נשמר ✓")});
 applyTheme();setInterval(applyTheme,60e3);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")applyTheme()});
+
+/* ================= WEATHER for where you are (Open-Meteo, no key; cached 3h so it shows offline) ================= */
+const WX={0:["☀️","בהיר"],1:["🌤️","בהיר ברובו"],2:["⛅","מעונן חלקית"],3:["☁️","מעונן"],45:["🌫️","ערפל"],48:["🌫️","ערפל"],51:["🌦️","טפטוף"],53:["🌦️","טפטוף"],55:["🌦️","טפטוף"],56:["🌧️","טפטוף קפוא"],57:["🌧️","טפטוף קפוא"],
+  61:["🌧️","גשם קל"],63:["🌧️","גשם"],65:["🌧️","גשם חזק"],66:["🌧️","גשם קפוא"],67:["🌧️","גשם קפוא"],71:["🌨️","שלג קל"],73:["🌨️","שלג"],75:["❄️","שלג כבד"],77:["🌨️","שלג"],
+  80:["🌦️","ממטרים"],81:["🌧️","ממטרים"],82:["⛈️","ממטרים חזקים"],85:["🌨️","ממטרי שלג"],86:["🌨️","ממטרי שלג"],95:["⛈️","סופת רעמים"],96:["⛈️","סופה וברד"],99:["⛈️","סופה וברד"]};
+const wxPlace=()=>{const ps=places();return [...ps].reverse().find(p=>p.visited)||ps.find(p=>!p.visited)||null};
+const wxCache=()=>{try{return JSON.parse(localStorage.getItem("bp:wx")||"null")}catch(e){return null}};
+let wxBusy=false;
+async function loadWeather(force){
+  const p=wxPlace();if(!p||wxBusy||!navigator.onLine){renderWeather();return}
+  const c=wxCache();if(!force&&c&&c.id===p.id&&c.name===p.name&&Date.now()-c.at<3*3600e3){renderWeather();return}
+  wxBusy=true;
+  try{let lat=p.lat,lng=p.lng;
+    if(lat==null){if(p.noGeo)return;const g=await geocode(p);
+      await saveSettings({...S,places:places().map(x=>x.id===p.id?{...x,...(g||{noGeo:true})}:x)});if(!g)return;lat=g.lat;lng=g.lng}
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`);
+    if(!r.ok)return;const j=await r.json();
+    try{localStorage.setItem("bp:wx",JSON.stringify({id:p.id,name:p.name,at:Date.now(),cur:j.current,daily:j.daily}))}catch(e){}
+  }catch(e){console.error(e)}
+  finally{wxBusy=false;renderWeather()}}
+function renderWeather(){
+  const card=$("wxCard"),p=wxPlace(),c=wxCache();
+  if(!p||!c||c.id!==p.id||!c.daily?.time){card.hidden=true;return}
+  const d=c.daily,cur=c.cur,age=Math.floor((Date.now()-c.at)/36e5);card.hidden=false;
+  card.replaceChildren(
+    el("div",{class:"card-hh"},el("h2",{class:"card-h",text:`מזג האוויר ב${p.name}`}),cur?el("b",{class:"wx-now",text:`${WX[cur.weather_code]?.[0]||""} ${Math.round(cur.temperature_2m)}°`}):null),
+    el("div",{class:"wx"},...d.time.map((t,k)=>{const [ic,lb]=WX[d.weather_code[k]]||["🌡️",""],rain=d.precipitation_probability_max?.[k];
+      return el("div",{class:"wx-d"},el("small",{text:k===0?"היום":k===1?"מחר":hDate(t,{weekday:"long"})}),el("span",{class:"wx-i",text:ic}),
+        el("b",{text:`${Math.round(d.temperature_2m_max[k])}° / ${Math.round(d.temperature_2m_min[k])}°`}),el("small",{text:lb+(rain>=30?` · ${rain}% גשם`:"")}))})),
+    ...(age>=3?[el("small",{class:"eyebrow",text:`עודכן לפני ${age} שעות`})]:[]))}
+
+/* ================= VISA day countdown ================= */
+const visas=()=>S.visas&&typeof S.visas==="object"?S.visas:{};
+const visaEnd=v=>{const d=new Date(v.entry+"T00:00");d.setDate(d.getDate()+(+v.days||0)-1);return iso(d)};
+function activeVisas(){return Object.entries(visas()).filter(([,v])=>v?.entry&&+v.days>0).map(([c,v])=>({code:c,v,end:visaEnd(v),left:dayDiff(today(),visaEnd(v))})).filter(x=>x.left>=-3).sort((a,b)=>a.left-b.left)}
+const daysTxt=n=>n===1?"יום אחד":`${n} ימים`;
+function visaAlerts(){return activeVisas().filter(x=>x.left<=7).map(({code,left,end})=>{const n=ctry(code)?.[1]||code;
+  return [left<=2?"bad":"warn",left>0?`🛂 הוויזה ל${n} נגמרת בעוד ${daysTxt(left)} (היום האחרון: ${hDate(end,{day:"numeric",month:"numeric"})})`:left===0?`🛂 היום היום האחרון בוויזה ל${n}!`:`🛂 הוויזה ל${n} נגמרה לפני ${daysTxt(-left)}!`,"#home"]})}
+function renderVisaCard(){
+  const card=$("visaCard"),vs=activeVisas().filter(x=>x.left>=0);if(!vs.length){card.hidden=true;return}
+  card.hidden=false;
+  card.replaceChildren(el("h2",{class:"card-h",text:"ימי ויזה"}),...vs.map(({code,left,end})=>{const [f,n]=ctry(code)||["🛂",code];
+    return el("div",{class:"visa-row"+(left<=7?" soon":"")},el("span",{class:"bk-i",text:f}),
+      el("div",{class:"bk-t"},el("b",{text:left?`עוד ${daysTxt(left)} ב${n}`:`היום היום האחרון ב${n}!`}),el("small",{text:"היום האחרון: "+hDate(end,{weekday:"short",day:"numeric",month:"short"})})),
+      edBtn("עריכת הוויזה",()=>openVisa(code)))}))}
+function visaBlock(code){const v=visas()[code];
+  if(!v)return el("button",{class:"btn sm ghost-b",type:"button",text:"⏱️ ספירת ימי ויזה",onclick:()=>openVisa(code)});
+  const end=visaEnd(v),left=dayDiff(today(),end);
+  return el("div",{class:"visa-box"},el("p",{text:`נכנסתם ב-${hDate(v.entry)} · מותר ${v.days} ימים · ${left>0?`עוד ${daysTxt(left)} (היום האחרון ${hDate(end)})`:left===0?"היום היום האחרון!":`נגמרה ב-${hDate(end)}`}`}),
+    el("div",{class:"row-btns"},el("button",{class:"btn sm ghost-b",type:"button",text:"עריכה",onclick:()=>openVisa(code)}),
+      el("button",{class:"btn sm ghost-b",type:"button",text:"מחיקת הספירה",onclick:async()=>{const {[code]:_,...rest}=visas();if(await saveSettings({...S,visas:rest},"הספירה נמחקה"))prepCountry()}})))}
+let visaCode="";
+function openVisa(code){visaCode=code;openSheet("visa");const c=ctry(code);$("sheetTitle").textContent=`🛂 ויזה ל${c?c[1]:code}`}
+function prepVisa(){const v=visas()[visaCode];$("vEntry").value=v?.entry||today();$("vDays").value=v?.days||""}
+$("visaForm").addEventListener("submit",async e=>{e.preventDefault();const entry=$("vEntry").value,days=Math.round(+$("vDays").value);
+  if(!entry){toast("מתי נכנסתם?");$("vEntry").focus();return}
+  if(!(days>0&&days<=365)){toast("כמה ימים מותר להישאר?");$("vDays").focus();return}
+  document.activeElement?.blur?.();
+  const end=visaEnd({entry,days});
+  if(await saveSettings({...S,visas:{...visas(),[visaCode]:{entry,days}}},`נשמר. היום האחרון: ${hDate(end)}`)){closeSheet();go("home")}});
+
+/* ================= HOME TIME (Israel) ================= */
+function tzStamp(tz){const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute)}
+const hoursTxt=h=>h===1?"שעה":h===2?"שעתיים":`${String(h).replace(".5","½")} שעות`;
+function renderClock(){
+  const c=$("homeClock");
+  try{const n=new Date(),here=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate(),n.getHours(),n.getMinutes()),il=tzStamp("Asia/Jerusalem");
+    const diff=Math.round((here-il)/18e5)/2;if(!diff){c.hidden=true;return}
+    const ih=new Date(il).getUTCHours(),t=n.toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"});
+    c.hidden=false;c.textContent=`🇮🇱 בארץ עכשיו ${t} · ${hoursTxt(Math.abs(diff))} ${diff>0?"פחות מכאן":"יותר מכאן"}${ih>=23||ih<7?" · שם לילה 😴":""}`}
+  catch(e){c.hidden=true}}
+setInterval(()=>{if(!$("v-home").hidden)renderClock()},30e3);
+
+/* ================= LAST 7 DAYS (during the trip) ================= */
+function renderWeek(T){
+  const c=$("weekCard");if(!T.inTrip||dayDiff(S.start,T.t)<2){c.hidden=true;return}
+  const d=new Date(T.t+"T00:00");d.setDate(d.getDate()-6);const from=iso(d),days=Math.min(7,dayDiff(S.start,T.t)+1);
+  const sp=sum(expenses.filter(x=>x.date>=from&&x.date>=S.start&&x.cat!=="טיסות"),x=>x.ils);
+  const pg=journal().filter(j=>j.date>=from).length,np=places().filter(p=>p.visited&&p.date>=from).length;
+  c.hidden=false;
+  c.replaceChildren(el("h2",{class:"card-h",text:"השבוע שלך"}),el("div",{class:"stats"},stat("הוצאות",ils(sp),`≈ ${ils(sp/days)} ליום`),stat("דפים ביומן",String(pg),pg?"":"מה קרה השבוע?"),stat("מקומות חדשים",String(np))))}
 
 function renderAll(){renderBookings();renderShareBox();renderHome();renderPrep();renderSpend();renderEarn();renderDocs();renderJournal();renderSettings();renderTrips();renderMoney();checkBadges();if(sheetKind==="sos"&&!sosEdit)drawSos()}
 

@@ -48,7 +48,8 @@
   kids.push(el("article", { class: "card tape" }, el("h2", { class: "card-h", text: "מהיומן" }),
     ...(j.length ? j.map(e => el("div", { class: "sh-e" },
       el("div", { class: "sh-e-h" }, el("b", { text: hDate(e.date, { weekday: "long", day: "numeric", month: "long" }) }), e.place ? el("span", { text: "📍 " + e.place }) : null),
-      e.photo ? el("img", { src: e.photo, alt: "", loading: "lazy" }) : null,
+      ...(() => { const ps = (Array.isArray(e.photos) && e.photos.length ? e.photos : e.photo ? [e.photo] : []).filter(Boolean);
+        return ps.length > 1 ? [el("div", { class: "sh-ph" }, ...ps.map(u => el("img", { src: u, alt: "", loading: "lazy" })))] : ps.map(u => el("img", { src: u, alt: "", loading: "lazy" })); })(),
       e.text ? el("p", { text: e.text }) : null)) : [el("p", { class: "muted", text: "עוד אין דפים ביומן." })])));
   kids.push(el("p", { class: "sh-foot", text: "הדף מתעדכן לבד. רעננו כדי לראות דפים חדשים." }));
   out.replaceChildren(...kids);

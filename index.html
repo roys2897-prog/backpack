@@ -54,6 +54,7 @@
   <!-- HOME -->
   <section class="view" id="v-home">
     <p class="hello" id="hello">שלום</p>
+    <p class="home-clock" id="homeClock" hidden></p>
     <article class="pass" id="pass">
       <div class="pass-top">
         <div class="pass-route" id="pRoute" dir="ltr">TLV → ✈</div>
@@ -70,6 +71,9 @@
     </article>
 
     <article class="card tape lagoon" id="todayCard" hidden></article>
+    <article class="card tape" id="wxCard" hidden></article>
+    <article class="card tape coral" id="visaCard" hidden></article>
+    <article class="card tape lagoon" id="weekCard" hidden></article>
     <article class="card tape indigo">
       <div class="card-hh"><h2 class="card-h">ההזמנות שלי</h2><button class="btn sm ghost-b" type="button" data-add="booking">+ הזמנה</button></div>
       <div class="bks" id="bookingList"></div>
@@ -355,7 +359,8 @@
       <label class="fld"><span>איפה?</span><input id="jPlace" list="placeOpts" maxlength="60" placeholder="צ׳יאנג מאי"><datalist id="placeOpts"></datalist></label>
       <label class="fld"><span>תאריך</span><input id="jDate" type="date"></label>
     </div>
-    <label class="drop" id="jDrop"><input id="jFile" type="file" accept="image/*"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg><b id="jDropLbl">הוסיפו תמונה מהיום</b><span>לא חובה</span></label>
+    <div class="jthumbs" id="jThumbs" hidden></div>
+    <label class="drop" id="jDrop"><input id="jFile" type="file" accept="image/*" multiple><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg><b id="jDropLbl">הוסיפו תמונות מהיום</b><span>עד 4 תמונות · לא חובה</span></label>
     <button class="btn big mango" type="submit" id="jBtn">שמירה ביומן</button>
   </form>
 
@@ -379,6 +384,16 @@
     <label class="fld"><span>הערה <small>(לא חובה)</small></span><input id="bNote" maxlength="120" placeholder="טרמינל 2 · צ׳ק־אין מ-14:00"></label>
     <p class="eyebrow">יום לפני תקבלו תזכורת (אם ההתראות מופעלות), והיא תופיע גם בבית.</p>
     <button class="btn big indigo" type="submit" id="bkBtn">שמירת ההזמנה</button>
+  </form>
+
+  <!-- visa countdown -->
+  <form class="sheet-body" data-sheet="visa" id="visaForm" novalidate>
+    <div class="two">
+      <label class="fld"><span>תאריך כניסה</span><input id="vEntry" type="date"></label>
+      <label class="fld"><span>כמה ימים מותר</span><input id="vDays" type="number" inputmode="numeric" min="1" max="365" placeholder="30"></label>
+    </div>
+    <p class="eyebrow">את מספר הימים רואים בחותמת בדרכון או באישור הוויזה. נזכיר לכם שבוע לפני הסוף, ושוב יומיים לפני.</p>
+    <button class="btn big indigo" type="submit">שמירה</button>
   </form>
 
   <!-- phrasebook -->
