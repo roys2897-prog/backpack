@@ -200,7 +200,9 @@
         <label class="set-row"><span>שם</span><input id="sName" maxlength="40" placeholder="איך לפנות אליך"></label>
         <label class="set-row"><span>מסלול</span><input id="sRoute" maxlength="60" dir="ltr" placeholder="TLV → BKK → HAN"></label>
         <label class="set-row"><span>יציאה</span><input id="sStart" type="date"></label>
-        <label class="set-row"><span>חזרה</span><input id="sEnd" type="date"></label>
+        <label class="set-row"><span>כיוון אחד <small class="sub">אין כרטיס חזור</small></span><input id="sOneWay" type="checkbox" class="tog"></label>
+        <label class="set-row" id="sEndRow"><span>חזרה</span><input id="sEnd" type="date"></label>
+        <label class="set-row" id="sDailyRow" hidden><span>תקציב ליום ₪</span><input id="sDaily" type="number" inputmode="numeric" min="0" step="10" placeholder="250"></label>
         <label class="set-row"><span>תקציב לטיול ₪</span><input id="sBudget" type="number" inputmode="numeric" min="0" step="100" placeholder="0"></label>
         <label class="set-row"><span>מטבע עיקרי</span><select id="sCur"></select></label>
       </div>
@@ -254,10 +256,11 @@
     <label class="fld"><span>המסלול <small>(לא חובה)</small></span><input id="wRoute" maxlength="60" dir="ltr" placeholder="TLV → BKK → HAN"></label>
     <div class="two">
       <label class="fld"><span>יציאה</span><input id="wStart" type="date"></label>
-      <label class="fld"><span>חזרה</span><input id="wEnd" type="date"></label>
+      <label class="fld" id="wEndWrap"><span>חזרה</span><input id="wEnd" type="date"></label>
     </div>
+    <label class="chk"><input id="wOneWay" type="checkbox"><span>אין לי כרטיס חזור (כיוון אחד)</span></label>
     <div class="two">
-      <label class="fld"><span>תקציב לכל הטיול ₪</span><input id="wBudget" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"></label>
+      <label class="fld"><span id="wBudgetLbl">תקציב לכל הטיול ₪</span><input id="wBudget" type="number" inputmode="numeric" min="0" step="100" placeholder="20000"></label>
       <label class="fld"><span>המטבע שם</span><select id="wCur"></select></label>
     </div>
     <button class="btn big mango" type="submit">יוצאים לדרך</button>

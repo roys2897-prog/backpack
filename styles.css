@@ -560,3 +560,8 @@ textarea:focus{outline:0;border-color:var(--mango);background-color:var(--surfac
 .region{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:start;font-weight:700;font-size:.92rem;color:var(--ink)}
 .region span{font-size:1.4rem}
 .region[aria-checked="true"]{border-color:var(--mango);background:var(--mango-soft)}
+
+/* one-way trips */
+.set-row input.tog,.chk input{flex:none;width:24px;height:24px;max-width:none;padding:0;accent-color:var(--mango);cursor:pointer}
+.set-row .sub{display:block;font-weight:600;color:var(--muted);font-size:.78rem}
+.chk{display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;margin-top:-4px}

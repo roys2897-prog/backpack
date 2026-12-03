@@ -60,7 +60,7 @@ const REGIONS = [
   ["latam","דרום ומרכז אמריקה","🦙","USD","TLV → LIM"],["na","ארה״ב וקנדה","🗽","USD","TLV → NYC"],
   ["oceania","אוסטרליה וניו זילנד","🦘","AUD","TLV → SYD"],["other","מקום אחר","🌍","USD","TLV → ?"]];
 const OK_TYPES = ["image/png","image/jpeg","image/webp","image/gif","application/pdf"];
-const DEFAULT_SETTINGS = {name:"",route:"",start:"",end:"",budget:0,defaultCur:"USD",goal:0,goalDate:"",savePct:30,hourly:0,rates:{...DEFAULT_RATES},funds:[],journal:[],places:[]};
+const DEFAULT_SETTINGS = {name:"",route:"",start:"",end:"",budget:0,defaultCur:"USD",goal:0,goalDate:"",savePct:30,oneWay:false,daily:0,hourly:0,rates:{...DEFAULT_RATES},funds:[],journal:[],places:[]};
 const STARTER_TASKS = [
   ["מסמכים","דרכון בתוקף לפחות 6 חודשים מיום החזרה"],["מסמכים","לבדוק דרישות ויזה לכל מדינה במסלול"],["מסמכים","לצלם את הדרכון ולשמור בתיק המסמכים"],
   ["מסמכים","ביטוח נסיעות כולל אופנוע וספורט אתגרי"],["מסמכים","רישיון נהיגה בינלאומי"],
@@ -197,7 +197,8 @@ const go = v => {if(location.hash==="#"+v)route();else location.hash=v};
 /* ================= derived ================= */
 function tripCalc(){
   const t=today(),{start,end}=S,budget=+S.budget||0;
-  const tripDays=start&&end?dayDiff(start,end)+1:0;
+  const oneWay=!!S.oneWay,daily=+S.daily||0;
+  const tripDays=start&&end&&!oneWay?dayDiff(start,end)+1:0;
   const spent=sum(expenses,x=>x.ils);
   const spentToday=sum(expenses.filter(x=>x.date===t),x=>x.ils);
   const inTrip=!!(start&&t>=start&&(!end||t<=end));
@@ -206,9 +207,9 @@ function tripCalc(){
   const remainingIncl=inTrip&&end?dayDiff(t,end)+1:before?tripDays:0;
   const onTrip=start?sum(expenses.filter(x=>x.date>=start&&x.cat!=="טיסות"),x=>x.ils):0;
   const avg=elapsed?onTrip/elapsed:0, left=budget-spent;
-  const allowToday=inTrip&&budget&&remainingIncl?(left+spentToday)/remainingIncl:0;
-  const plannedDaily=budget&&tripDays?budget/tripDays:0;
-  return{t,tripDays,spent,spentToday,inTrip,before,elapsed,remainingIncl,avg,left,budget,allowToday,plannedDaily};
+  const allowToday=oneWay?(inTrip?daily:0):inTrip&&budget&&remainingIncl?(left+spentToday)/remainingIncl:0;
+  const plannedDaily=oneWay?daily:budget&&tripDays?budget/tripDays:0;
+  return{t,tripDays,spent,spentToday,inTrip,before,elapsed,remainingIncl,avg,left,budget,allowToday,plannedDaily,oneWay,daily};
 }
 function saveCalc(){
   const fromIncome=sum(income,r=>r.saved),fromFunds=sum(funds(),fundIls),saved=fromIncome+fromFunds,g=goal(),t=today(),cm=ym(t);
@@ -227,8 +228,9 @@ function saveCalc(){
 function docState(d){
   if(!d.expires)return null;const t=today(),left=dayDiff(t,d.expires);
   if(left<0)return{cls:"bad",text:"פג תוקף"};
-  if(d.type==="דרכון"&&S.end&&d.expires<addMonths(S.end,6))return{cls:"bad",text:"פחות מ-6 חודשים"};
-  if(S.end&&d.expires<S.end)return{cls:"warn",text:"פג באמצע הטיול"};
+  const ref=S.oneWay?S.start:S.end;
+  if(d.type==="דרכון"&&ref&&d.expires<addMonths(ref,6))return{cls:"bad",text:"פחות מ-6 חודשים"};
+  if(!S.oneWay&&S.end&&d.expires<S.end)return{cls:"warn",text:"פג באמצע הטיול"};
   if(left<60)return{cls:"warn",text:`עוד ${left} ימים`};
   return{cls:"good",text:"בתוקף"};
 }
@@ -241,9 +243,9 @@ function renderHome(){
   const name=S.name||user?.user_metadata?.name||"";
   $("hello").textContent=name?`${greeting()}, ${name}`:greeting();
   $("pRoute").textContent=(S.route||"TLV → ✈").toUpperCase();
-  $("pStart").textContent=hDate(S.start);$("pEnd").textContent=hDate(S.end);
+  $("pStart").textContent=hDate(S.start);$("pEnd").textContent=S.oneWay?"פתוח":hDate(S.end);
   const T=tripCalc(),V=saveCalc();
-  $("pLen").textContent=T.tripDays?`${T.tripDays} ימים`:"—";
+  $("pLen").textContent=S.oneWay?"כיוון אחד":T.tripDays?`${T.tripDays} ימים`:"—";
   if(S.start){const d=dayDiff(T.t,S.start);
     if(d>0){$("pCount").textContent=fmt(d);$("pCountLbl").textContent=d===1?"יום להמראה!":"ימים להמראה"}
     else if(T.inTrip){$("pCount").textContent=fmt(1-d);$("pCountLbl").textContent=T.tripDays?`יום בטיול מתוך ${T.tripDays}`:"יום בטיול"}
@@ -252,7 +254,7 @@ function renderHome(){
   if(user&&!$("barcode").childElementCount)$("barcode").replaceChildren(...barcode(user.id));
 
   // during the trip: today's allowance
-  const tc=$("todayCard");tc.hidden=!(T.inTrip&&T.budget);
+  const tc=$("todayCard");tc.hidden=!(T.inTrip&&T.allowToday);
   if(!tc.hidden){const rem=T.allowToday-T.spentToday;
     tc.replaceChildren(el("div",{class:"today"},
       el("div",{class:"today-row"},el("span",{class:"eyebrow",text:"היום מותר לכם עוד"}),el("button",{class:"btn sm coral",type:"button",text:"+ הוצאה",onclick:()=>openSheet("expense")})),
@@ -272,7 +274,7 @@ function renderHome(){
   renderMap([{c:"--jungle",p:1,icon:"check",t:"יוצאים לדרך",s:"ההחלטה התקבלה",v:"",href:"#settings"},stops[1],stops[2],stops[0],stops[3]]);
 
   const al=[];
-  warnDocs.forEach(d=>{const s=docState(d);al.push([s.cls,`${d.title}: ${s.text==="פחות מ-6 חודשים"?"הדרכון צריך להיות בתוקף 6 חודשים אחרי החזרה":s.text}`,"#docs"])});
+  warnDocs.forEach(d=>{const s=docState(d);al.push([s.cls,`${d.title}: ${s.text==="פחות מ-6 חודשים"?(S.oneWay?"הדרכון צריך להיות בתוקף 6 חודשים מיום הכניסה":"הדרכון צריך להיות בתוקף 6 חודשים אחרי החזרה"):s.text}`,"#docs"])});
   if(!S.start)al.push(["warn","עוד לא בחרתם תאריכים. הגדירו אותם כדי לראות ספירה לאחור ותקציב יומי","#settings"]);
   if(T.budget&&T.spent>T.budget)al.push(["bad",`חרגתם מהתקציב ב-${ils(T.spent-T.budget)}`,"#spend"]);
   else if(T.inTrip&&T.avg&&T.allowToday&&T.avg>T.allowToday*1.15)al.push(["warn",`הממוצע היומי שלכם (${ils(T.avg)}) גבוה ממה שנשאר ליום (${ils(T.allowToday)})`,"#spend"]);
@@ -363,7 +365,7 @@ async function shareTrip(){
   const T=tripCalc(),V=saveCalc(),vis=places().filter(p=>p.visited).map(p=>p.name),last=[...journal()].sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
   const done=tasks.filter(t=>t.done).length,lines=[`🎒 ${S.name?S.name+" ב":"ב"}טיול ${S.route?"("+S.route+")":""}`.trim()];
   if(S.start&&T.before)lines.push(`✈️ עוד ${dayDiff(T.t,S.start)} ימים להמראה`);
-  if(T.inTrip)lines.push(`🌏 יום ${dayDiff(S.start,T.t)+1} בטיול`);
+  if(T.inTrip)lines.push(`🌏 יום ${dayDiff(S.start,T.t)+1} בטיול${S.oneWay?" (כרטיס לכיוון אחד 😉)":""}`);
   if(vis.length)lines.push(`📍 ביקרתי ב: ${vis.join(" ← ")}`);
   if(T.before&&tasks.length)lines.push(`🧳 התרמיל ארוז ${Math.round(done/tasks.length*100)}%`);
   if(last?.text)lines.push(`📔 מהיומן (${hDate(last.date,{day:"numeric",month:"numeric"})}): "${last.text.slice(0,200)}"`);
@@ -443,12 +445,12 @@ function gauge(p,color){
   const v=mk("val",len*clamp(p));if(color)v.style.stroke=color;svg.append(mk("trk"),v);return svg}
 function renderSpend(){
   const T=tripCalc(),gc=$("gaugeCard");
-  if(T.inTrip&&T.budget){const rem=T.allowToday-T.spentToday,over=rem<0;
+  if(T.inTrip&&T.allowToday){const rem=T.allowToday-T.spentToday,over=rem<0;
     gc.replaceChildren(gauge(T.spentToday/(T.allowToday||1),over?"var(--bad)":null),el("div",{class:"gauge-num",style:{color:over?"var(--bad)":""},text:ils(rem)}),el("div",{class:"gauge-lbl",text:over?"חריגה מהתקציב של היום":"נשאר להיום"}),
       el("div",{class:"gauge-sub",text:`הוצאתם היום ${ils(T.spentToday)} מתוך ${ils(T.allowToday)} · ≈ ${fmt(rem/rate(S.defaultCur))} ${S.defaultCur}`}))}
   else if(T.budget){
     gc.replaceChildren(gauge(T.spent/T.budget,T.spent>T.budget?"var(--bad)":null),el("div",{class:"gauge-num",text:ils(T.left)}),el("div",{class:"gauge-lbl",text:"נשאר מהתקציב"}),
-      el("div",{class:"gauge-sub",text:T.plannedDaily?`תקציב יומי מתוכנן: ${ils(T.plannedDaily)} ≈ ${fmt(T.plannedDaily/rate(S.defaultCur))} ${S.defaultCur}`:"הגדירו תאריכים כדי לראות תקציב יומי"}))}
+      el("div",{class:"gauge-sub",text:T.plannedDaily?`תקציב יומי מתוכנן: ${ils(T.plannedDaily)} ≈ ${fmt(T.plannedDaily/rate(S.defaultCur))} ${S.defaultCur}`:S.oneWay?"בטיול בכיוון אחד: קבעו תקציב ליום בהגדרות":"הגדירו תאריכים כדי לראות תקציב יומי"}))}
   else gc.replaceChildren(gauge(0),el("div",{class:"gauge-num",text:ils(T.spent)}),el("div",{class:"gauge-lbl",text:"הוצאתם עד עכשיו"}),el("a",{class:"link",href:"#settings",text:"הגדירו תקציב כדי לדעת כמה מותר ביום ←"}));
   $("spendStats").replaceChildren(stat("סה״כ הוצאות",ils(T.spent),`${expenses.length} קבלות`),stat("נשאר",T.budget?ils(T.left):"—",T.budget?`מתוך ${ils(T.budget)}`:""),stat("ממוצע ליום",T.avg?ils(T.avg):"—",T.avg?"בלי טיסות":"מתחיל ביציאה"));
   const by={};expenses.forEach(x=>by[x.cat||"אחר"]=(by[x.cat||"אחר"]||0)+(+x.ils||0));
@@ -541,7 +543,7 @@ function renderDocs(){
 /* ================= SETTINGS ================= */
 function renderSettings(){
   if(!document.activeElement?.closest?.("#setForm")){
-    $("sName").value=S.name||"";$("sRoute").value=S.route||"";$("sStart").value=S.start||"";$("sEnd").value=S.end||"";$("sBudget").value=S.budget||"";
+    $("sName").value=S.name||"";$("sRoute").value=S.route||"";$("sStart").value=S.start||"";$("sEnd").value=S.end||"";$("sBudget").value=S.budget||"";$("sOneWay").checked=!!S.oneWay;$("sDaily").value=S.daily||"";oneWayRows()
     $("sGoal").value=S.goal||"";$("sGoalDate").value=S.goalDate||"";$("sPct").value=S.savePct??"";$("sHourly").value=S.hourly||""}
   const keep=$("sCur").value||S.defaultCur;
   $("sCur").replaceChildren(...curList().map(c=>el("option",{value:c,text:`${c} · ${CUR_NAMES[c]||c}`})));$("sCur").value=document.activeElement===$("sCur")?keep:S.defaultCur;
@@ -556,9 +558,9 @@ function renderSettings(){
   renderPush();
 }
 $("setForm").addEventListener("submit",e=>{e.preventDefault();
-  const s=$("sStart").value,en=$("sEnd").value;if(s&&en&&en<s){toast("תאריך החזרה לפני היציאה");return}
+  const ow=$("sOneWay").checked,s=$("sStart").value,en=ow?"":$("sEnd").value;if(s&&en&&en<s){toast("תאריך החזרה לפני היציאה");return}
   document.activeElement?.blur?.();
-  saveSettings({...S,name:$("sName").value.trim(),route:$("sRoute").value.trim(),start:s,end:en,budget:+$("sBudget").value||0,defaultCur:$("sCur").value,
+  saveSettings({...S,name:$("sName").value.trim(),route:$("sRoute").value.trim(),start:s,end:en,oneWay:ow,daily:+$("sDaily").value||0,budget:+$("sBudget").value||0,defaultCur:$("sCur").value,
     goal:+$("sGoal").value||0,goalDate:$("sGoalDate").value,savePct:clamp(+$("sPct").value||0,0,100),hourly:+$("sHourly").value||0},"נשמר ✓")});
 /* ---- push notifications ---- */
 const pushOk=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
@@ -593,6 +595,8 @@ $("pushTest").addEventListener("click",async()=>{const sub=await pushSub();if(!s
   catch(e){console.error(e);const reg=await navigator.serviceWorker.ready;
     reg.showNotification("Backpack 🎒",{body:"ההתראות עובדות במכשיר. (השרת עוד לא מחובר, אז התזכורות היומיות יתחילו אחרי ההגדרה ב-Supabase)",icon:"icons/icon-192.png",badge:"icons/icon-192.png"})}});
 
+function oneWayRows(){const ow=$("sOneWay").checked;$("sEndRow").hidden=ow;$("sDailyRow").hidden=!ow}
+$("sOneWay").addEventListener("change",oneWayRows);
 $("saveRates").addEventListener("click",()=>{const rates={...S.rates};
   document.querySelectorAll("[id^=rate-]").forEach(i=>{const v=+i.value;if(v>0&&!i.disabled)rates[i.id.slice(5)]=v});rates.ILS=1;
   document.activeElement?.blur?.();saveSettings({...S,rates},"השערים נשמרו")});
@@ -728,15 +732,17 @@ let wRegion="";
 const welKey = () => "bp:welcome:"+user?.id;
 function welcomeDone(){try{localStorage.setItem(welKey(),"1")}catch(e){}}
 function needsWelcome(){if(!user||!loaded||S.start||S.route||+S.budget)return false;try{return !localStorage.getItem(welKey())}catch(e){return false}}
-function prepWelcome(){wRegion="";["wRoute","wStart","wEnd","wBudget"].forEach(i=>$(i).value="");$("wRoute").placeholder="TLV → BKK → HAN";
+function wOneWay(){const ow=$("wOneWay").checked;$("wEndWrap").hidden=ow;$("wBudgetLbl").textContent=ow?"תקציב ליום ₪":"תקציב לכל הטיול ₪";$("wBudget").placeholder=ow?"250":"20000"}
+$("wOneWay").addEventListener("change",wOneWay);
+function prepWelcome(){wRegion="";["wRoute","wStart","wEnd","wBudget"].forEach(i=>$(i).value="");$("wOneWay").checked=false;wOneWay();$("wRoute").placeholder="TLV → BKK → HAN";
   $("wCur").replaceChildren(...curList().filter(c=>c!=="ILS").map(c=>el("option",{value:c,text:`${c} · ${CUR_NAMES[c]||c}`})));$("wCur").value=S.defaultCur||"USD";
   $("wRegions").replaceChildren(...REGIONS.map(([id,name,em,cur,route])=>{const b=el("button",{class:"region",type:"button",role:"radio","aria-checked":"false",onclick:()=>{
       wRegion=id;$("wRegions").querySelectorAll(".region").forEach(x=>x.setAttribute("aria-checked",String(x===b)));$("wCur").value=cur;$("wRoute").placeholder=route}},el("span",{text:em}),name);return b}))}
 $("wSkip").addEventListener("click",closeSheet);
 $("welForm").addEventListener("submit",async e=>{e.preventDefault();
-  const s=$("wStart").value,en=$("wEnd").value;if(s&&en&&en<s){toast("תאריך החזרה לפני היציאה");return}
-  const reg=REGIONS.find(r=>r[0]===wRegion);
-  const next={...S,route:$("wRoute").value.trim()||(reg&&reg[0]!=="other"?reg[4]:S.route),start:s,end:en,budget:+$("wBudget").value||0,defaultCur:$("wCur").value||S.defaultCur};
+  const ow=$("wOneWay").checked,s=$("wStart").value,en=ow?"":$("wEnd").value;if(s&&en&&en<s){toast("תאריך החזרה לפני היציאה");return}
+  const reg=REGIONS.find(r=>r[0]===wRegion),money=+$("wBudget").value||0;
+  const next={...S,route:$("wRoute").value.trim()||(reg&&reg[0]!=="other"?reg[4]:S.route),start:s,end:en,oneWay:ow,budget:ow?S.budget:money,daily:ow?money:S.daily,defaultCur:$("wCur").value||S.defaultCur};
   if(await saveSettings(next,"הטיול מוכן! 🎒")){closeSheet();go("home")}});
 
 // quick converter (nothing is saved)

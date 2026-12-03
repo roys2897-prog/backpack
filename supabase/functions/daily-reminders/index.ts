@@ -55,9 +55,9 @@ async function reminderFor(userId: string, t: string): Promise<Msg | null> {
 
   const inTrip = d <= 0 && (!S.end || t <= S.end);
   if (inTrip && d < 0) {
-    const days = S.end ? dayDiff(S.start, S.end) + 1 : 0;
+    const days = S.end && !S.oneWay ? dayDiff(S.start, S.end) + 1 : 0;
     const flights = (exp || []).filter((x: any) => x.cat === "טיסות").reduce((a: number, x: any) => a + (+x.ils || 0), 0);
-    const daily = S.budget && days ? (S.budget - flights) / days : 0;
+    const daily = S.oneWay ? (+S.daily || 0) : S.budget && days ? (S.budget - flights) / days : 0;
     const y = new Date(Date.parse(t + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
     const spentY = (exp || []).filter((x: any) => x.date === y && x.cat !== "טיסות").reduce((a: number, x: any) => a + (+x.ils || 0), 0);
     if (daily && spentY > daily * 1.1) msgs.push({ title: "תקציב יומי 💸", body: `אתמול יצא ${ils(spentY)}, מעל התקציב היומי (${ils(daily)}). היום אפשר לאזן.`, url: "#spend" });
