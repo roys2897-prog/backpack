@@ -39,6 +39,16 @@ async function reminderFor(userId: string, t: string): Promise<Msg | null> {
     db.from("expenses").select("ils,date,cat").eq("user_id", userId),
   ]);
   const S = (s?.data || {}) as Record<string, any>;
+  // bookings (flights, hotels, buses…): a reminder the day before, then on the day
+  const BK: Record<string, string> = { "טיסה": "✈️", "לינה": "🏨", "אוטובוס / רכבת": "🚌", "פעילות": "🎟️", "השכרת רכב": "🚗" };
+  const tm = new Date(Date.parse(t + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const bks = (Array.isArray(S.bookings) ? S.bookings : []).filter((b: any) => b && (b.date === tm || b.date === t))
+    .sort((a: any, b: any) => (a.date === tm ? 0 : 1) - (b.date === tm ? 0 : 1) || String(a.time || "").localeCompare(String(b.time || "")));
+  if (bks.length) {
+    const b = bks[0], when = b.date === tm ? "מחר" : "היום";
+    const more = bks.filter((x: any) => x.date === b.date).length - 1;
+    return { title: `${when}: ${BK[b.kind] || "📌"} ${b.title}`.slice(0, 80), body: [b.time ? `בשעה ${b.time}` : "", b.ref ? `מספר הזמנה ${b.ref}` : "", b.note || "", more > 0 ? `ועוד ${more} הזמנות` : ""].filter(Boolean).join(" · ") || "הפרטים באפליקציה", url: "#home" };
+  }
   if (!S.start) return null;
   const hi = S.name ? `${S.name}, ` : "";
   const d = dayDiff(t, S.start);
@@ -91,6 +101,31 @@ Deno.serve(async (req) => {
     if (!sub) return new Response(JSON.stringify({ ok: false, reason: error ? "db" : "not-found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
     const ok = await send(sub, { title: "Backpack 🎒", body: "ההתראות עובדות! מעכשיו תקבלו כאן תזכורות לטיול.", url: "#home" });
     return new Response(JSON.stringify({ ok }), { headers: { ...cors, "Content-Type": "application/json" } });
+  }
+
+  // Family share page: read-only route + journal. Never money, documents or emergency details.
+  if (typeof body?.share === "string") {
+    const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+    const tok = body.share;
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(tok)) return json({ ok: false }, 404);
+    const { data: row, error } = await db.from("settings").select("data,updated_at").filter("data->>shareToken", "eq", tok).limit(1).maybeSingle();
+    if (error) console.error("db error", error.message);
+    if (!row) return json({ ok: false }, 404);
+    const S = (row.data || {}) as Record<string, any>;
+    const journal = (Array.isArray(S.journal) ? S.journal : []).slice()
+      .sort((a: any, b: any) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 60);
+    const paths = journal.map((j: any) => j.photo).filter((p: unknown) => typeof p === "string" && p);
+    const urls = new Map<string, string>();
+    if (paths.length) {
+      const { data: su, error: se } = await db.storage.from("docs").createSignedUrls(paths, 3600);
+      if (se) console.error("sign error", se.message);
+      for (const x of su || []) if (x.signedUrl && x.path) urls.set(x.path, x.signedUrl);
+    }
+    return json({
+      ok: true, name: S.name || "", route: S.route || "", start: S.start || "", end: S.oneWay ? "" : (S.end || ""), oneWay: !!S.oneWay,
+      places: (Array.isArray(S.places) ? S.places : []).map((p: any) => ({ name: p.name || "", country: p.country || "", visited: !!p.visited, date: p.date || "" })),
+      journal: journal.map((j: any) => ({ date: j.date || "", place: j.place || "", text: j.text || "", photo: j.photo ? urls.get(j.photo) || "" : "" })),
+    });
   }
 
   // Daily run: each device gets at most one reminder per day (safe to call more than once)

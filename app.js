@@ -60,7 +60,7 @@ const REGIONS = [
   ["latam","דרום ומרכז אמריקה","🦙","USD","TLV → LIM"],["na","ארה״ב וקנדה","🗽","USD","TLV → NYC"],
   ["oceania","אוסטרליה וניו זילנד","🦘","AUD","TLV → SYD"],["other","מקום אחר","🌍","USD","TLV → ?"]];
 const OK_TYPES = ["image/png","image/jpeg","image/webp","image/gif","application/pdf"];
-const DEFAULT_SETTINGS = {name:"",route:"",start:"",end:"",budget:0,defaultCur:"USD",goal:0,goalDate:"",savePct:30,oneWay:false,daily:0,sos:{},hourly:0,rates:{...DEFAULT_RATES},funds:[],journal:[],places:[]};
+const DEFAULT_SETTINGS = {name:"",route:"",start:"",end:"",budget:0,defaultCur:"USD",goal:0,goalDate:"",savePct:30,oneWay:false,daily:0,sos:{},bookings:[],hourly:0,rates:{...DEFAULT_RATES},funds:[],journal:[],places:[]};
 const STARTER_TASKS = [
   ["מסמכים","דרכון בתוקף לפחות 6 חודשים מיום החזרה"],["מסמכים","לבדוק דרישות ויזה לכל מדינה במסלול"],["מסמכים","לצלם את הדרכון ולשמור בתיק המסמכים"],
   ["מסמכים","ביטוח נסיעות כולל אופנוע וספורט אתגרי"],["מסמכים","רישיון נהיגה בינלאומי"],
@@ -283,7 +283,7 @@ function renderHome(){
   else if(T.inTrip&&T.avg&&T.allowToday&&T.avg>T.allowToday*1.15)al.push(["warn",`הממוצע היומי שלכם (${ils(T.avg)}) גבוה ממה שנשאר ליום (${ils(T.allowToday)})`,"#spend"]);
   if(V.g&&T.before&&V.saved<V.g&&dayDiff(T.t,S.start)<45)al.push(["warn",`עוד ${dayDiff(T.t,S.start)} ימים לטיסה, וחסרים ${ils(V.g-V.saved)} ליעד`,"#earn"]);
   if(T.inTrip&&T.allowToday&&T.spentToday>T.allowToday)al.push(["bad",`היום חרגתם מהתקציב היומי ב-${ils(T.spentToday-T.allowToday)}`,"#spend"]);
-  reminders(T).forEach(r=>al.push(r));
+  bookingAlerts().forEach(r=>al.push(r));reminders(T).forEach(r=>al.push(r));
   $("alertCard").hidden=!al.length;
   renderHomeJournal();
   $("alerts").replaceChildren(...al.map(([c,t,h])=>el("a",{class:"alert "+c,href:h},ico("alert"),el("span",{text:t}))));
@@ -611,18 +611,18 @@ $("logoutBtn").addEventListener("click",async()=>{const b=$("logoutBtn");
   try{localStorage.removeItem(cacheKey())}catch(_){}await sb.auth.signOut();location.hash=""});
 
 /* ================= SHEETS ================= */
-const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘"};
-const EDIT_TITLES={expense:"עריכת הוצאה",income:"עריכת הכנסה",fund:"עריכת סכום",entry:"עריכת דף",place:"עריכת יעד",task:"עריכת משימה",doc:"עריכת מסמך"};
-const SUBMIT={expense:["eBtn","שמירת הוצאה"],income:["iBtn","שמירת הכנסה"],fund:["fBtn","הוספה לקופה"],entry:["jBtn","שמירה ביומן"],place:["plBtn","הוספה למסלול"],task:["tBtn","הוספה לתרמיל"],doc:["dBtn","שמירה בתיק"]};
+const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן"};
+const EDIT_TITLES={booking:"עריכת הזמנה",expense:"עריכת הוצאה",income:"עריכת הכנסה",fund:"עריכת סכום",entry:"עריכת דף",place:"עריכת יעד",task:"עריכת משימה",doc:"עריכת מסמך"};
+const SUBMIT={booking:["bkBtn","שמירת ההזמנה"],expense:["eBtn","שמירת הוצאה"],income:["iBtn","שמירת הכנסה"],fund:["fBtn","הוספה לקופה"],entry:["jBtn","שמירה ביומן"],place:["plBtn","הוספה למסלול"],task:["tBtn","הוספה לתרמיל"],doc:["dBtn","שמירה בתיק"]};
 let sheetKind=null,lastFocus=null,editing=null;
 function openSheet(kind,item){
   lastFocus=document.activeElement;sheetKind=kind;editing=item&&EDIT_TITLES[kind]?item:null;
   document.querySelectorAll("[data-sheet]").forEach(b=>b.hidden=b.dataset.sheet!==kind);
   $("sheetTitle").textContent=editing?EDIT_TITLES[kind]:SHEET_TITLES[kind];
   if(SUBMIT[kind])$(SUBMIT[kind][0]).textContent=editing?"שמירת השינויים":SUBMIT[kind][1];
-  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos}[kind]||(()=>{}))();
+  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases}[kind]||(()=>{}))();
   $("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;
-  const f={expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
+  const f={booking:"bTitle",expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
   setTimeout(()=>{if(f&&kind!=="doc"&&!editing)$(f).focus({preventScroll:true});else $("sheetClose").focus({preventScroll:true})},kind==="pick"?0:260);
   document.body.style.overflow="hidden";
 }
@@ -732,7 +732,7 @@ function prepPlace(){$("plName").value=editing?.name||"";$("plHint").hidden=!!ed
   $("plCountry").replaceChildren(el("option",{value:"",text:"בחרו מדינה…"}),...CTRY_SORTED().map(c=>el("option",{value:c,text:`${COUNTRIES[c][0]} ${COUNTRIES[c][1]}`})));
   $("plCountry").value=editing?(editing.country||""):(last?.country||"")}
 $("placeForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("plName").value.trim();if(!name){$("plName").focus();return}
-  const ed=editing;if(ed){if(await saveSettings({...S,places:places().map(x=>x===ed?{...x,name,country:$("plCountry").value}:x)},"היעד עודכן"))closeSheet();return}
+  const ed=editing;if(ed){if(await saveSettings({...S,places:places().map(x=>{if(x!==ed)return x;const country=$("plCountry").value;if(x.name===name&&(x.country||"")===country)return x;const {lat,lng,noGeo,...rest}=x;return{...rest,name,country}})},"היעד עודכן"))closeSheet();return}
   if(await saveSettings({...S,places:[...places(),{id:uid(),name,country:$("plCountry").value,visited:false,date:""}]},`${name} נוסף למסלול`)){closeSheet();go("journal")}});
 
 // welcome: first-time setup (where, when, budget, currency)
@@ -896,6 +896,7 @@ function prepCountry(){
     row("🚨","מספרי חירום",el("div",{class:"tels"},...nums.map(([l,n])=>telLink(n,l)))),
     row("💱","מטבע",el("p",{text:`${cur} · ${CUR_NAMES[cur]||""}`}),canCur?el("button",{class:"btn sm ghost-b",type:"button",text:`${cur} כמטבע העיקרי`,onclick:async()=>{if(await saveSettings({...S,defaultCur:cur},`המטבע העיקרי עכשיו ${cur}`))prepCountry()}}):null),
     row("🔌","שקעים",el("p",{},"סוג ",el("bdi",{dir:"ltr",text:pl.split(" ").join(", ")}),". "+(fits?"מטען רגיל של טלפון (תקע דק עם 2 פינים) נכנס. למכשיר עם תקע ישראלי של 3 פינים צריך מתאם.":"המטען הישראלי לא נכנס. צריך מתאם."))),
+    CTRY_LANG[infoCode]?row("🗣️","מילון קטן",el("p",{text:"12 מילים ומשפטים שימושיים, עם הגייה בעברית."}),el("button",{class:"btn sm ghost-b",type:"button",text:"פתיחת המילון",onclick:()=>openPhrases(CTRY_LANG[infoCode])})):null,
     row("🚗","נהיגה",el("p",{text:side==="L"?"נוהגים בצד שמאל של הכביש. זהירות כשחוצים!":"נוהגים בצד ימין, כמו בארץ."})),
     row("🛂","ויזה",el("p",{text:"הכללים משתנים, אז כדאי לבדוק לפני שטסים."}),el("a",{class:"link",href:"https://www.google.com/search?q="+encodeURIComponent(`ויזה ${name} דרכון ישראלי`),target:"_blank",rel:"noopener",text:"בדיקת דרישות ויזה לדרכון ישראלי ←"})),
     row("💉","חיסונים",el("p",{text:"קבעו תור במרפאת מטיילים 4–6 שבועות לפני הטיסה. שם יגידו לכם מה צריך ליעד הזה."})),
@@ -1072,7 +1073,177 @@ $("delAccBtn").addEventListener("click",async()=>{
   }catch(e){console.error(e);status("");toast("המחיקה לא הושלמה. נסו שוב בעוד רגע")}
   finally{b.disabled=false}});
 
-function renderAll(){renderHome();renderPrep();renderSpend();renderEarn();renderDocs();renderJournal();renderSettings();renderTrips();renderMoney();checkBadges();if(sheetKind==="sos"&&!sosEdit)drawSos()}
+/* ================= BOOKINGS (flights, hotels, buses…) with a reminder the day before ================= */
+const BK_TYPES={"טיסה":"✈️","לינה":"🏨","אוטובוס / רכבת":"🚌","פעילות":"🎟️","השכרת רכב":"🚗","אחר":"📌"};
+const bookings=()=>Array.isArray(S.bookings)?S.bookings:[];
+const tomorrow=()=>{const d=new Date(today()+"T00:00");d.setDate(d.getDate()+1);return iso(d)};
+const bkWhen=b=>{const t=today(),label=b.date===t?"היום":b.date===tomorrow()?"מחר":hDate(b.date,{weekday:"short",day:"numeric",month:"short"});return label+(b.time?` · ${b.time}`:"")};
+const bkSort=(a,b)=>(a.date||"").localeCompare(b.date||"")||(a.time||"").localeCompare(b.time||"");
+let showPastBk=false;
+function renderBookings(){
+  const t=today(),all=[...bookings()].sort(bkSort),up=all.filter(b=>(b.date||"")>=t),past=all.filter(b=>(b.date||"")<t).reverse();
+  const row=b=>el("div",{class:"bk"+(b.date===t||b.date===tomorrow()?" soon":"")+(b.date<t?" past":"")},
+    el("span",{class:"bk-i",text:BK_TYPES[b.kind]||"📌"}),
+    el("div",{class:"bk-t"},el("b",{text:b.title}),el("small",{text:[bkWhen(b),b.ref?"הזמנה "+b.ref:"",b.note].filter(Boolean).join(" · ")})),
+    acts(edBtn("עריכת "+b.title,()=>openSheet("booking",b)),delBtn("מחיקת "+b.title,()=>saveSettings({...S,bookings:bookings().filter(x=>x!==b)},"נמחק"))));
+  const out=up.length?up.map(row):[el("p",{class:"page-t muted",text:all.length?"אין הזמנות קרובות.":"שמרו כאן טיסות, לינות ואוטובוסים, ותקבלו תזכורת יום לפני."})];
+  if(past.length){out.push(el("button",{class:"link bk-past",type:"button",text:showPastBk?"הסתרת מה שעבר":`הצגת ${past.length} שכבר עברו`,onclick:()=>{showPastBk=!showPastBk;renderBookings()}}));if(showPastBk)out.push(...past.map(row))}
+  $("bookingList").replaceChildren(...out);
+}
+function bookingAlerts(){const t=today(),tm=tomorrow();
+  return [...bookings()].sort(bkSort).filter(b=>b.date===t||b.date===tm).map(b=>["warn",`${b.date===t?"היום":"מחר"}: ${BK_TYPES[b.kind]||"📌"} ${b.title}${b.time?" ב-"+b.time:""}`,"#home"])}
+let bKind="טיסה";
+function prepBooking(){const b=editing;bKind=b?.kind||"טיסה";
+  $("bTitle").value=b?.title||"";$("bDate").value=b?.date||"";$("bTime").value=b?.time||"";$("bRef").value=b?.ref||"";$("bNote").value=b?.note||"";
+  radioChips($("bKinds"),Object.keys(BK_TYPES).map(k=>[k,`${BK_TYPES[k]} ${k}`]),bKind,v=>bKind=v)}
+$("bookingForm").addEventListener("submit",async e=>{e.preventDefault();
+  const title=$("bTitle").value.trim(),date=$("bDate").value;
+  if(!title){toast("מה הזמנתם?");$("bTitle").focus();return}
+  if(!date){toast("באיזה תאריך?");$("bDate").focus();return}
+  const doc={kind:bKind,title,date,time:$("bTime").value,ref:$("bRef").value.trim(),note:$("bNote").value.trim()};
+  const ed=editing;
+  if(ed){if(await saveSettings({...S,bookings:bookings().map(x=>x===ed?{...x,...doc}:x)},"ההזמנה עודכנה"))closeSheet();return}
+  if(await saveSettings({...S,bookings:[...bookings(),{id:uid(),...doc}]},"ההזמנה נשמרה. נזכיר לכם יום לפני 🔔")){closeSheet();go("home")}});
+
+/* ================= MAP of the route (Leaflet + OpenStreetMap, loaded only when opened) ================= */
+let leafletP=null,map=null,mapLayer=null;
+function loadScript(src,integrity){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;if(integrity){s.integrity=integrity;s.crossOrigin="anonymous"}s.onload=()=>res();s.onerror=()=>{s.remove();rej(new Error("load "+src))};document.head.append(s)})}
+function loadLeaflet(){
+  if(window.L)return Promise.resolve();if(leafletP)return leafletP;
+  const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";css.integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";css.crossOrigin="anonymous";document.head.append(css);
+  leafletP=loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=").catch(e=>{leafletP=null;throw e});
+  return leafletP}
+async function geocode(p){
+  const q=(p.name||"").replace(/[׳']/g,"'").trim();if(!q)return null;
+  const base="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=he,en&q="+encodeURIComponent(q);
+  for(const u of p.country?[base+"&countrycodes="+p.country.toLowerCase(),base]:[base]){
+    try{const r=await fetch(u,{headers:{Accept:"application/json"}});if(!r.ok)continue;const j=await r.json();
+      if(j[0])return{lat:+(+j[0].lat).toFixed(4),lng:+(+j[0].lon).toFixed(4)}}catch(e){}
+    await new Promise(r=>setTimeout(r,1100))}
+  return null}
+function closeMap(){$("mapView").hidden=true;document.body.classList.remove("book-open")}
+async function openMap(){
+  $("mapView").hidden=false;document.body.classList.add("book-open");const msg=t=>$("mapMsg").textContent=t||"";msg("");
+  if(!navigator.onLine){msg("המפה צריכה חיבור לאינטרנט");return}
+  try{await loadLeaflet()}catch(e){console.error(e);msg("לא הצלחנו לטעון את המפה. נסו שוב בעוד רגע");return}
+  const miss=places().filter(p=>p.lat==null&&!p.noGeo&&p.name);
+  if(miss.length){msg(`מחפש את היעדים על המפה… (${miss.length})`);const found={};
+    for(const p of miss){found[p.id]=await geocode(p)||{noGeo:true};await new Promise(r=>setTimeout(r,1100))}
+    await saveSettings({...S,places:places().map(p=>found[p.id]?{...p,...found[p.id]}:p)})}
+  if($("mapView").hidden)return;
+  const ps=places(),pts=ps.filter(p=>p.lat!=null);
+  if(!map){map=L.map("mapBox",{zoomControl:true,attributionControl:true});
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map)}
+  if(mapLayer)mapLayer.remove();mapLayer=L.layerGroup().addTo(map);
+  pts.forEach(p=>{const n=ps.indexOf(p)+1;
+    L.marker([p.lat,p.lng],{title:p.name,icon:L.divIcon({className:"map-pin"+(p.visited?" on":""),html:`<span>${p.visited?"✓":n}</span>`,iconSize:[30,30],iconAnchor:[15,15]})})
+      .bindTooltip(el("span",{text:`${n}. ${p.name}`}),{direction:"top",offset:[0,-14]}).addTo(mapLayer)});
+  if(pts.length>1)L.polyline(pts.map(p=>[p.lat,p.lng]),{color:"#E3871C",weight:3,dashArray:"6 8"}).addTo(mapLayer);
+  setTimeout(()=>{map.invalidateSize();if(pts.length)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])).pad(.3),{maxZoom:9});else map.setView([25,40],2)},60);
+  const missing=ps.filter(p=>p.lat==null).map(p=>p.name);
+  msg(!ps.length?"הוסיפו יעדים למסלול והם יופיעו כאן":missing.length?`לא מצאנו על המפה: ${missing.join(", ")}. אפשר לערוך את השם (למשל באנגלית) ולנסות שוב.`:"")}
+$("mapBtn").addEventListener("click",openMap);
+$("mapClose").addEventListener("click",closeMap);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("mapView").hidden)closeMap()});
+
+/* ================= PHRASEBOOK (works offline; 🔊 uses the phone's own voices) ================= */
+const PH_KEYS=["שלום","תודה","סליחה","כן / לא","כמה זה עולה?","יקר מדי","בלי חריף, בבקשה","איפה השירותים?","החשבון, בבקשה","מים","אני לא מבין/ה","הצילו!"];
+const PHRASES={
+  th:["תאילנדית","th-TH",[["สวัสดี","סַוַואדִי (קְרַאפּ / קָה)"],["ขอบคุณ","קוֹפּ קוּן"],["ขอโทษ","קוֹ טוֹט"],["ใช่ / ไม่","צָ׳אי / מַאי"],["เท่าไหร่","טָאוּ רַאי?"],["แพงไป","פֵּנְג פַּאי"],["ไม่เผ็ด","מַאי פֶּט"],["ห้องน้ำอยู่ที่ไหน","הוֹנְג נַאם יוּ טִי נַאי?"],["เช็คบิล","צֶ׳ק בִּין"],["น้ำ","נַאם"],["ไม่เข้าใจ","מַאי קָאוּ צַ׳אי"],["ช่วยด้วย","צ׳וּאַי דוּאַי!"]]],
+  vi:["וייטנאמית","vi-VN",[["Xin chào","סִין צָ׳או"],["Cảm ơn","גָאם אֶן"],["Xin lỗi","סִין לוֹי"],["Có / Không","קוֹ / חוֹנְג"],["Bao nhiêu tiền?","בָּאוֹ נְיֶיו טְיֶין?"],["Đắt quá","דָאט קְוָוה"],["Không cay","חוֹנְג קַאי"],["Nhà vệ sinh ở đâu?","נְיָה וֶה סִין אֶה דָאוּ?"],["Tính tiền","טִין טְיֶין"],["Nước","נוּאוֹק"],["Tôi không hiểu","טוֹי חוֹנְג הְיֶיוּ"],["Cứu tôi!","קִיוּ טוֹי!"]]],
+  id:["אינדונזית (מובנת גם במלזיה)","id-ID",[["Halo","הָלוֹ"],["Terima kasih","טְרִימָה קָסִיה"],["Maaf","מָאָף"],["Ya / Tidak","יָה / טִידָק"],["Berapa harganya?","בְּרָפָּה הַרְגָנְיָה?"],["Terlalu mahal","טֶרְלָלוּ מָהָל"],["Tidak pedas","טִידָק פֶּדַס"],["Di mana toilet?","דִי מָנָה טוֹילֶט?"],["Minta bon","מִינְטָה בּוֹן"],["Air","אָאִיר"],["Saya tidak mengerti","סָאיָה טִידָק מֶנְגֶרְטִי"],["Tolong!","טוֹלוֹנְג!"]]],
+  ja:["יפנית","ja-JP",[["こんにちは","קוֹנִיצִ׳יוָוה"],["ありがとう","אָרִיגָאטוֹ"],["すみません","סוּמִימָסֶן"],["はい / いいえ","הַאי / אִיֶיה"],["いくらですか？","אִיקוּרָה דֶס קָה?"],["高すぎます","טָקָאסוּגִימָס"],["辛くしないでください","קָרָאקוּ שִׁינָאִידֶה קוּדָסַאי"],["トイレはどこですか？","טוֹאִירֶה וָוה דוֹקוֹ דֶס קָה?"],["お会計お願いします","אוֹקָאִיקֵיי אוֹנֶגָאִי שִׁימָס"],["お水","אוֹמִיזוּ"],["わかりません","וָוקָארִימָסֶן"],["助けて！","טָסוּקֶטֶה!"]]],
+  zh:["סינית","zh-CN",[["你好","נִי הָאוֹ"],["谢谢","שְׁיֶה שְׁיֶה"],["对不起","דוּאֵי בּוּ צִ׳י"],["是 / 不是","שְׁר / בּוּ שְׁר"],["多少钱？","דוּאוֹ שָׁאוֹ צְ׳יֶן?"],["太贵了","טַאי גוּאֵי לָה"],["不要辣","בּוּ יָאוֹ לָה"],["厕所在哪里？","צֶה סוּאוֹ דְזַאי נָה לִי?"],["买单","מַאי דָן"],["水","שׁוּאֵי"],["我听不懂","ווֹ טִינְג בּוּ דוֹנְג"],["救命！","גִ׳יוֹ מִינְג!"]]],
+  ko:["קוריאנית","ko-KR",[["안녕하세요","אָנְיוֹנְג הָסֶיוֹ"],["감사합니다","קָמְסָהָמְנִידָה"],["죄송합니다","צֶ׳וֶוסוֹנְג הָמְנִידָה"],["네 / 아니요","נֶה / אָנִיוֹ"],["얼마예요?","אוֹלְמָה יֶיוֹ?"],["너무 비싸요","נוֹמוּ בִּיסָאיוֹ"],["안 맵게 해 주세요","אָן מֶפְּקֶה הֶה ג׳וּסֶיוֹ"],["화장실 어디예요?","הְוָואגָ׳נְגְשִׁיל אוֹדִי יֶיוֹ?"],["계산해 주세요","קֶסָן הֶה ג׳וּסֶיוֹ"],["물","מוּל"],["이해 못 해요","אִיהֶה מוֹט הֶיוֹ"],["도와주세요!","טוֹוָוה ג׳וּסֶיוֹ!"]]],
+  hi:["הינדי","hi-IN",[["नमस्ते","נָמַסְטֶה"],["धन्यवाद","דְהַנְיָוָואד"],["माफ़ कीजिए","מָאף קִיגִ׳יֶה"],["हाँ / नहीं","הָאן / נָהִין"],["कितने का है?","קִיטְנֶה קָא הֶה?"],["बहुत महँगा है","בָּהוּט מָהַנְגָה הֶה"],["तीखा नहीं","טִיקָה נָהִין"],["टॉयलेट कहाँ है?","טוֹיְלֶט קָהָאן הֶה?"],["बिल दीजिए","בִּיל דִיגִ׳יֶה"],["पानी","פָּאנִי"],["मैं नहीं समझा","מֶה נָהִין סָמְגָ׳ה"],["बचाओ!","בָּצָ׳או!"]]],
+  ne:["נפאלית","ne-NP",[["नमस्ते","נָמַסְטֶה"],["धन्यवाद","דְהַנְיָבָּאד"],["माफ गर्नुहोस्","מָאף גַרְנוּהוֹס"],["हो / होइन","הוֹ / הוֹאִין"],["कति हो?","קָטִי הוֹ?"],["धेरै महँगो भयो","דֶרַאי מָהַנְגוֹ בְּהַיוֹ"],["पिरो नहाल्नुहोस्","פִּירוֹ נָהָאלְנוּהוֹס"],["शौचालय कहाँ छ?","שׁוֹצָ׳אלַאי קָהָאן צְ׳ה?"],["बिल दिनुहोस्","בִּיל דִינוּהוֹס"],["पानी","פָּאנִי"],["मैले बुझिनँ","מַאילֶה בּוּגִ׳ינָה"],["बचाउ!","בָּצָ׳או!"]]],
+  es:["ספרדית","es-ES",[["Hola","אוֹלָה"],["Gracias","גְרַסְיָאס"],["Perdón","פֶּרְדוֹן"],["Sí / No","סִי / נוֹ"],["¿Cuánto cuesta?","קוּאַנְטוֹ קוּאֶסְטָה?"],["Es muy caro","אֶס מוּי קָארוֹ"],["Sin picante, por favor","סִין פִּיקָנְטֶה, פּוֹר פָבוֹר"],["¿Dónde está el baño?","דוֹנְדֶה אֶסְטָה אֶל בָּנְיוֹ?"],["La cuenta, por favor","לָה קוּאֶנְטָה, פּוֹר פָבוֹר"],["Agua","אָגוּאָה"],["No entiendo","נוֹ אֶנְטְיֶנְדוֹ"],["¡Ayuda!","אָיוּדָה!"]]],
+  pt:["פורטוגזית","pt-BR",[["Olá","אוֹלָה"],["Obrigado / Obrigada","אוֹבְּרִיגָאדוּ / אוֹבְּרִיגָאדָה"],["Desculpe","דֶסְקוּלְפִּי"],["Sim / Não","סִים / נָאוּן"],["Quanto custa?","קְוָואנְטוּ קוּסְטָה?"],["Está muito caro","אֶסְטָה מוּינְטוּ קָארוּ"],["Sem pimenta, por favor","סֵיין פִּימֶנְטָה, פּוּר פָבוֹר"],["Onde fica o banheiro?","אוֹנְדְזִי פִיקָה אוּ בָּנְיֵירוּ?"],["A conta, por favor","אָה קוֹנְטָה, פּוּר פָבוֹר"],["Água","אָגְוָוה"],["Não entendo","נָאוּן אֶנְטֶנְדוּ"],["Socorro!","סוֹקוֹחוּ!"]]],
+  fr:["צרפתית","fr-FR",[["Bonjour","בּוֹנְז׳וּר"],["Merci","מֶרְסִי"],["Pardon","פַּרְדוֹן"],["Oui / Non","וִוי / נוֹן"],["C'est combien ?","סֶה קוֹמְבְּיֶן?"],["C'est trop cher","סֶה טְרוֹ שֶׁר"],["Pas épicé, s'il vous plaît","פָּה אֶפִּיסֶה, סִיל וּו פְּלֶה"],["Où sont les toilettes ?","אוּ סוֹן לֶה טוּאָלֶט?"],["L'addition, s'il vous plaît","לָדִיסְיוֹן, סִיל וּו פְּלֶה"],["De l'eau","דֶה לוֹ"],["Je ne comprends pas","ז׳ֶה נֶה קוֹמְפְּרָן פָּה"],["Au secours !","אוֹ סְקוּר!"]]],
+  it:["איטלקית","it-IT",[["Ciao / Buongiorno","צָ׳או / בּוּאוֹנְגִ׳ורְנוֹ"],["Grazie","גְרָצְיֶה"],["Scusi","סְקוּזִי"],["Sì / No","סִי / נוֹ"],["Quanto costa?","קְוָואנְטוֹ קוֹסְטָה?"],["È troppo caro","אֶה טְרוֹפּוֹ קָארוֹ"],["Non piccante, per favore","נוֹן פִּיקָנְטֶה, פֶּר פָבוֹרֶה"],["Dov'è il bagno?","דוֹבֶה אִיל בָּנְיוֹ?"],["Il conto, per favore","אִיל קוֹנְטוֹ, פֶּר פָבוֹרֶה"],["Acqua","אָקְוָוה"],["Non capisco","נוֹן קָפִּיסְקוֹ"],["Aiuto!","אָיוּטוֹ!"]]],
+  de:["גרמנית","de-DE",[["Hallo","הָאלוֹ"],["Danke","דַנְקֶה"],["Entschuldigung","אֶנְטְשׁוּלְדִיגוּנְג"],["Ja / Nein","יָה / נַיין"],["Wie viel kostet das?","וִוי פִיל קוֹסְטֶט דָס?"],["Das ist zu teuer","דָס אִיסְט צוּ טוֹיֶיר"],["Nicht scharf, bitte","נִיכְט שַׁרְף, בִּיטֶה"],["Wo ist die Toilette?","ווֹ אִיסְט דִי טוֹאָלֶטֶה?"],["Die Rechnung, bitte","דִי רֶכְנוּנְג, בִּיטֶה"],["Wasser","וָואסֶר"],["Ich verstehe nicht","אִיךְ פֶרְשְׁטֵיֶיה נִיכְט"],["Hilfe!","הִילְפֶה!"]]],
+  el:["יוונית","el-GR",[["Γεια σας","יָאסָס"],["Ευχαριστώ","אֶפְחָרִיסְטוֹ"],["Συγγνώμη","סִיגְנוֹמִי"],["Ναι / Όχι","נֶה / אוֹחִי"],["Πόσο κάνει;","פּוֹסוֹ קָאנִי?"],["Είναι πολύ ακριβό","אִינֶה פּוֹלִי אָקְרִיווֹ"],["Όχι καυτερό, παρακαλώ","אוֹחִי קָאפְטֶרוֹ, פָּרָקָאלוֹ"],["Πού είναι η τουαλέτα;","פּוּ אִינֶה אִי טוּאָלֶטָה?"],["Τον λογαριασμό, παρακαλώ","טוֹן לוֹגָרִיָאזְמוֹ, פָּרָקָאלוֹ"],["Νερό","נֶרוֹ"],["Δεν καταλαβαίνω","דֶן קָטָלָוֶנוֹ"],["Βοήθεια!","ווֹאִיתִיָה!"]]],
+  tr:["טורקית","tr-TR",[["Merhaba","מֶרְהָבָּה"],["Teşekkürler","טֶשֶׁקְקוּרְלֶר"],["Pardon","פַּרְדוֹן"],["Evet / Hayır","אֶבֶת / הָאיִר"],["Ne kadar?","נֶה קָדָר?"],["Çok pahalı","צ׳וֹק פָּהָלִי"],["Acısız lütfen","אָגִ׳יסִיז לוּטְפֶן"],["Tuvalet nerede?","טוּוָולֶט נֶרֶדֶה?"],["Hesap lütfen","הֶסָאפּ לוּטְפֶן"],["Su","סוּ"],["Anlamıyorum","אָנְלָמִיוֹרוּם"],["İmdat!","אִימְדָאט!"]]],
+  ar:["ערבית","ar-SA",[["مرحبا","מַרְחַבָּא"],["شكرا","שׁוּכְּרַן"],["آسف","אָסֶף"],["نعم / لا","נַעַם / לָא"],["بكم هذا؟","בִּכַּם הַאדַא?"],["غالي كثير","גָ׳אלִי כְּתִיר"],["بدون حار","בִּדוּן חַאר"],["وين الحمام؟","וֵין אִל-חַמַּאם?"],["الحساب من فضلك","אִל-חִסַאבּ, מִן פַדְלַכּ"],["مي","מַיּ"],["ما بفهم","מָא בַּפְהַם"],["النجدة!","אִן-נַגְ׳דֶה!"]]]
+};
+const CTRY_LANG={TH:"th",VN:"vi",ID:"id",MY:"id",JP:"ja",CN:"zh",TW:"zh",KR:"ko",IN:"hi",NP:"ne",
+  ES:"es",MX:"es",CR:"es",CO:"es",EC:"es",PE:"es",BO:"es",CL:"es",AR:"es",BR:"pt",PT:"pt",FR:"fr",IT:"it",DE:"de",AT:"de",CH:"de",
+  GR:"el",CY:"el",TR:"tr",AE:"ar",EG:"ar",JO:"ar",MA:"ar"};
+let phLang="";
+const voiceFor=lang=>{try{const vs=speechSynthesis.getVoices(),l=lang.toLowerCase();return vs.find(v=>v.lang.toLowerCase().replace("_","-")===l)||vs.find(v=>v.lang.toLowerCase().startsWith(l.slice(0,2)))||null}catch(e){return null}};
+function say(text,lang){const v=voiceFor(lang);if(!v)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=v.lang;u.voice=v;u.rate=.85;speechSynthesis.speak(u)}
+function openPhrases(lang){phLang=lang;openSheet("phrases");$("sheetTitle").textContent=`🗣️ ${PHRASES[lang][0]}`}
+function prepPhrases(){
+  const P=PHRASES[phLang];if(!P){$("phBody").replaceChildren();return}
+  const [,speech,list]=P,canSay="speechSynthesis" in window&&!!voiceFor(speech);
+  $("phBody").replaceChildren(
+    el("p",{class:"wel-lead",text:canSay?"לחצו על 🔊 כדי לשמוע, או הראו את המסך.":"הראו את המסך, או קראו לפי ההגייה."}),
+    ...list.map(([orig,pron],k)=>el("div",{class:"ph"},
+      el("div",{class:"ph-t"},el("small",{text:PH_KEYS[k]}),el("b",{class:"ph-o",text:orig,dir:"auto"}),el("span",{class:"ph-p",text:pron})),
+      canSay?el("button",{class:"x ed",type:"button","aria-label":"השמעה: "+PH_KEYS[k],onclick:()=>say(orig.split(" / ")[0],speech)},"🔊"):null)));
+}
+try{speechSynthesis.addEventListener("voiceschanged",()=>{if(sheetKind==="phrases")prepPhrases()})}catch(e){}
+
+/* ================= SHARE LINK for family (read-only: route + journal, never money or documents) ================= */
+const shareUrl=()=>S.shareToken?location.origin+location.pathname.replace(/[^/]*$/,"")+"share.html#"+S.shareToken:"";
+function newToken(){const b=crypto.getRandomValues(new Uint8Array(18));return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function renderShareBox(){
+  const box=$("shareBox");
+  if(!S.shareToken){box.replaceChildren(el("button",{class:"set-row as-btn",type:"button",onclick:()=>saveSettings({...S,shareToken:newToken()},"נוצר קישור למשפחה ✓")},el("span",{text:"יצירת קישור למשפחה"}),el("b",{text:"+"})));return}
+  const url=shareUrl();
+  const off=el("button",{class:"set-row as-btn danger",type:"button"},el("span",{text:"ביטול הקישור"}),el("b",{text:"✕"}));
+  off.addEventListener("click",()=>{if(!off.classList.contains("armed")){off.classList.add("armed");off.firstChild.textContent="ללחוץ שוב: הקישור יפסיק לעבוד";clearTimeout(off._t);off._t=setTimeout(()=>{off.classList.remove("armed");off.firstChild.textContent="ביטול הקישור"},3500);return}
+    const {shareToken,...rest}=S;saveSettings({...rest},"הקישור בוטל. מי שקיבל אותו כבר לא יראה כלום")});
+  box.replaceChildren(
+    el("div",{class:"set-row share-url"},el("span",{text:"הקישור"}),el("a",{class:"who",href:url,target:"_blank",rel:"noopener",dir:"ltr",text:url.replace(/^https?:\/\//,"")})),
+    el("button",{class:"set-row as-btn",type:"button",onclick:async()=>{const text=`🎒 ${S.name?S.name+": ":""}כאן אפשר לעקוב אחרי הטיול שלי`;
+      try{if(navigator.share){await navigator.share({title:"הטיול שלי",text,url});return}}catch(e){if(e.name==="AbortError")return}
+      try{await navigator.clipboard.writeText(url);toast("הקישור הועתק. אפשר להדביק בוואטסאפ")}catch(e){toast("לא הצלחנו להעתיק. לחצו לחיצה ארוכה על הקישור")}}},el("span",{text:"שליחת הקישור למשפחה"}),el("b",{text:"↗"})),
+    off)}
+
+/* ================= RECEIPT SCAN (text recognition on the phone; first time downloads a few MB) ================= */
+let tessP=null;
+function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;
+  tessP=loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js","sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F").catch(e=>{tessP=null;throw e});return tessP}
+// "1,250.00" → 1250 · "12,50" → 12.5 · "1.250.000" → 1250000
+function toNum(tok){tok=tok.replace(/[\s']/g,"");const seps=tok.match(/[.,]/g)||[];if(!seps.length)return +tok;
+  const li=Math.max(tok.lastIndexOf("."),tok.lastIndexOf(",")),tail=tok.slice(li+1),sep=tok[li];
+  const decimal=tail.length<=2&&!(seps.length>1&&seps.every(c=>c===sep));
+  return decimal?+(tok.slice(0,li).replace(/[.,]/g,"")+"."+tail):+tok.replace(/[.,]/g,"")}
+function receiptTotal(text){
+  const lines=String(text).split(/\n/).map(l=>l.trim()).filter(Boolean);
+  const nums=l=>(l.match(/\d[\d.,' ]*\d|\d/g)||[]).map(toNum).filter(n=>n>0&&n<1e8);
+  const KEY=/total|amount|grand|balance|to pay|payable|סה"?כ|סהכ|לתשלום|รวม|ยอด|tổng|cộng|thanh toán|importe|pagar|jumlah|合計|合计|总计|합계|toplam|summe|totale|montant/i;
+  const SKIP=/sub ?-?total|change|cash|tip|vat|tax|discount|עודף|מע"?מ/i;
+  const keyNums=lines.filter(l=>KEY.test(l)&&!SKIP.test(l)).flatMap(nums);
+  if(keyNums.length)return Math.max(...keyNums);
+  const all=lines.filter(l=>!/\d{1,2}[\/.:-]\d{1,2}[\/.:-]\d{2,4}|\d{2}:\d{2}|tel|phone|טל/i.test(l)).flatMap(nums).filter(n=>!(Number.isInteger(n)&&n>=1900&&n<=2100));
+  return all.length?Math.max(...all):0}
+$("scanBtn").addEventListener("click",()=>$("scanFile").click());
+$("scanFile").addEventListener("change",async()=>{const f=$("scanFile").files[0];$("scanFile").value="";if(!f)return;
+  if(!navigator.onLine){toast("הסריקה צריכה חיבור לאינטרנט. אפשר להקליד את הסכום");return}
+  const b=$("scanBtn");b.disabled=true;b.textContent="קורא את הקבלה…";
+  try{await loadTess();const img=await shrink(f)||f;
+    const {data}=await Tesseract.recognize(img,"eng",{logger:m=>{if(m.status==="recognizing text")b.textContent=`קורא את הקבלה… ${Math.round(m.progress*100)}%`}});
+    const n=receiptTotal(data?.text||"");
+    if(n){$("eAmt").value=String(n);eConv();toast("מצאנו סכום. בדקו שהוא נכון ✓")}
+    else toast("לא מצאנו סכום. נסו צילום ישר וקרוב, או הקלידו")}
+  catch(e){console.error(e);toast("הסריקה לא הצליחה. אפשר להקליד את הסכום")}
+  finally{b.disabled=false;b.textContent="📷 סריקת קבלה"}});
+
+/* ================= THEME: dark at night (19:00–06:00), by phone, or fixed ================= */
+const themeMode=()=>{try{return localStorage.getItem("bp:theme")||"night"}catch(e){return"night"}};
+function applyTheme(){const m=themeMode(),h=new Date().getHours(),r=document.documentElement;
+  const t=m==="dark"||(m==="night"&&(h>=19||h<6))?"dark":m==="light"?"light":"";
+  if(t)r.dataset.theme=t;else delete r.dataset.theme;
+  const dark=t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#17130E":"#3E4A2F")}
+$("sTheme").value=themeMode();
+$("sTheme").addEventListener("change",()=>{try{localStorage.setItem("bp:theme",$("sTheme").value)}catch(e){}applyTheme();toast("נשמר ✓")});
+applyTheme();setInterval(applyTheme,60e3);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")applyTheme()});
+
+function renderAll(){renderBookings();renderShareBox();renderHome();renderPrep();renderSpend();renderEarn();renderDocs();renderJournal();renderSettings();renderTrips();renderMoney();checkBadges();if(sheetKind==="sos"&&!sosEdit)drawSos()}
 
 /* ================= auth ================= */
 let mode="in";

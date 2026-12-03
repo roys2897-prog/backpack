@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Secular+One&family=Assistant:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
+<script>(function(){try{var m=localStorage.getItem("bp:theme")||"night",h=new Date().getHours();if(m==="dark"||(m==="night"&&(h>=19||h<6)))document.documentElement.dataset.theme="dark";else if(m==="light")document.documentElement.dataset.theme="light"}catch(e){}})()</script>
 </head>
 <body>
 
@@ -69,6 +70,10 @@
     </article>
 
     <article class="card tape lagoon" id="todayCard" hidden></article>
+    <article class="card tape indigo">
+      <div class="card-hh"><h2 class="card-h">ההזמנות שלי</h2><button class="btn sm ghost-b" type="button" data-add="booking">+ הזמנה</button></div>
+      <div class="bks" id="bookingList"></div>
+    </article>
 
     <article class="card tape">
       <h2 class="card-h">מפת המסע</h2>
@@ -170,7 +175,7 @@
       <button class="btn sm mango" type="button" data-add="entry">+ דף</button>
     </div>
     <article class="card tape lagoon">
-      <div class="card-hh"><h2 class="card-h">המסלול שלי</h2><button class="btn sm ghost-b" type="button" data-add="place">+ יעד</button></div>
+      <div class="card-hh"><h2 class="card-h">המסלול שלי</h2><div class="row-btns"><button class="btn sm ghost-b" type="button" id="mapBtn">🗺️ מפה</button><button class="btn sm ghost-b" type="button" data-add="place">+ יעד</button></div></div>
       <div class="places" id="placeList"></div>
     </article>
     <article class="card tape indigo">
@@ -228,6 +233,12 @@
     <h3 class="set-h">הטיולים שלי <small>כשהטיול נגמר, שומרים אותו בארכיון ומתחילים טיול חדש. המסמכים נשארים.</small></h3>
     <div class="set-group" id="tripList"></div>
     <button class="btn ghost" type="button" id="newTripBtn"><span>סיום הטיול ופתיחת טיול חדש</span></button>
+    <h3 class="set-h">שיתוף עם המשפחה <small>קישור שבו המשפחה רואה את המסלול ואת היומן עם התמונות. בלי כסף ובלי מסמכים, ואי אפשר לשנות דרכו כלום.</small></h3>
+    <div class="set-group" id="shareBox"></div>
+    <h3 class="set-h">תצוגה</h3>
+    <div class="set-group">
+      <label class="set-row"><span>מצב כהה</span><select id="sTheme"><option value="night">אוטומטי בלילה (19:00–06:00)</option><option value="system">לפי הטלפון</option><option value="light">תמיד בהיר</option><option value="dark">תמיד כהה</option></select></label>
+    </div>
     <h3 class="set-h">חשבון</h3>
     <div class="set-group">
       <div class="set-row"><span>מחובר כ</span><b id="whoami" class="who"></b></div>
@@ -284,6 +295,8 @@
       <button type="button" class="pick-btn lagoon" data-add="place"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2"/></svg><b>יעד</b><span>למסלול שלי</span></button>
       <button type="button" class="pick-btn mango" data-add="task"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg><b>משימה</b><span>לרשימת ההכנות</span></button>
       <button type="button" class="pick-btn indigo" data-add="doc"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16h6"/></svg><b>מסמך</b><span>דרכון, ביטוח, כרטיס</span></button>
+      <button type="button" class="pick-btn indigo" data-add="booking"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><b>הזמנה</b><span>טיסה, לינה, אוטובוס</span></button>
+      <button type="button" class="pick-btn coral" data-add="sos"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><b>כרטיס חירום</b><span>ביטוח, טלפונים, רפואי</span></button>
     </div>
   </div>
 
@@ -294,6 +307,7 @@
       <div class="cur-row" id="eCurRow" role="radiogroup" aria-label="מטבע"></div>
       <div class="conv" id="eConv">&nbsp;</div>
     </div>
+    <div class="scan-row"><button class="btn sm ghost-b" type="button" id="scanBtn">📷 סריקת קבלה</button><small>הסכום יתמלא לבד · בפעם הראשונה צריך אינטרנט</small><input id="scanFile" type="file" accept="image/*" capture="environment" hidden></div>
     <div class="tiles-pick" id="eCats" role="radiogroup" aria-label="קטגוריה"></div>
     <div class="two">
       <label class="fld"><span>תיאור</span><input id="eNote" maxlength="120" placeholder="פאד תאי בשוק הלילה"></label>
@@ -352,6 +366,23 @@
     <p class="eyebrow" id="plHint">היעדים נכנסים למסלול לפי הסדר שבו מוסיפים אותם. כשתגיעו, לחצו על היעד כדי לקבל חותמת.</p>
     <button class="btn big lagoon" type="submit" id="plBtn">הוספה למסלול</button>
   </form>
+
+  <!-- booking -->
+  <form class="sheet-body" data-sheet="booking" id="bookingForm" novalidate>
+    <div class="chips" id="bKinds" role="radiogroup" aria-label="סוג"></div>
+    <label class="fld"><span>מה הוזמן</span><input id="bTitle" maxlength="80" placeholder="טיסה לבנגקוק / הוסטל בהאנוי"></label>
+    <div class="two">
+      <label class="fld"><span>תאריך</span><input id="bDate" type="date"></label>
+      <label class="fld"><span>שעה <small>(לא חובה)</small></span><input id="bTime" type="time"></label>
+    </div>
+    <label class="fld"><span>מספר הזמנה <small>(לא חובה)</small></span><input id="bRef" maxlength="40" dir="ltr" placeholder="ABC123"></label>
+    <label class="fld"><span>הערה <small>(לא חובה)</small></span><input id="bNote" maxlength="120" placeholder="טרמינל 2 · צ׳ק־אין מ-14:00"></label>
+    <p class="eyebrow">יום לפני תקבלו תזכורת (אם ההתראות מופעלות), והיא תופיע גם בבית.</p>
+    <button class="btn big indigo" type="submit" id="bkBtn">שמירת ההזמנה</button>
+  </form>
+
+  <!-- phrasebook -->
+  <div class="sheet-body" data-sheet="phrases" id="phBody"></div>
 
   <!-- country info -->
   <div class="sheet-body" data-sheet="country" id="ctryBody"></div>
@@ -418,6 +449,13 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============ MAP ============ -->
+<div class="mapview" id="mapView" role="dialog" aria-modal="true" aria-label="המסלול על המפה" hidden>
+  <div class="book-bar"><button class="btn sm ghost-b" type="button" id="mapClose">סגירה</button><b>המסלול על המפה</b><span></span></div>
+  <div id="mapBox"></div>
+  <p class="map-msg" id="mapMsg"></p>
+</div>
 
 <!-- ============ TRIP BOOK ============ -->
 <div class="book" id="book" role="dialog" aria-modal="true" aria-label="ספר הטיול" hidden>
