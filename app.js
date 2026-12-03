@@ -1264,22 +1264,31 @@ const WX={0:["☀️","בהיר"],1:["🌤️","בהיר ברובו"],2:["⛅","
   80:["🌦️","ממטרים"],81:["🌧️","ממטרים"],82:["⛈️","ממטרים חזקים"],85:["🌨️","ממטרי שלג"],86:["🌨️","ממטרי שלג"],95:["⛈️","סופת רעמים"],96:["⛈️","סופה וברד"],99:["⛈️","סופה וברד"]};
 const wxPlace=()=>{const ps=places();return [...ps].reverse().find(p=>p.visited)||ps.find(p=>!p.visited)||null};
 const wxCache=()=>{try{return JSON.parse(localStorage.getItem("bp:wx")||"null")}catch(e){return null}};
-let wxBusy=false;
+let wxBusy=false,wxTried={};
 async function loadWeather(force){
   const p=wxPlace();if(!p||wxBusy||!navigator.onLine){renderWeather();return}
+  wxTried[p.id+p.name]=Date.now();
   const c=wxCache();if(!force&&c&&c.id===p.id&&c.name===p.name&&Date.now()-c.at<3*3600e3){renderWeather();return}
   wxBusy=true;
   try{let lat=p.lat,lng=p.lng;
     if(lat==null){if(p.noGeo)return;const g=await geocode(p);
       await saveSettings({...S,places:places().map(x=>x.id===p.id?{...x,...(g||{noGeo:true})}:x)});if(!g)return;lat=g.lat;lng=g.lng}
     const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`);
-    if(!r.ok)return;const j=await r.json();
+    if(!r.ok){console.error("weather",r.status);return}const j=await r.json();
     try{localStorage.setItem("bp:wx",JSON.stringify({id:p.id,name:p.name,at:Date.now(),cur:j.current,daily:j.daily}))}catch(e){}
   }catch(e){console.error(e)}
   finally{wxBusy=false;renderWeather()}}
 function renderWeather(){
   const card=$("wxCard"),p=wxPlace(),c=wxCache();
-  if(!p||!c||c.id!==p.id||!c.daily?.time){card.hidden=true;return}
+  const note=(t,btn)=>{card.hidden=false;card.replaceChildren(el("h2",{class:"card-h",text:p?`מזג האוויר ב${p.name}`:"מזג האוויר"}),el("p",{class:"page-t muted",text:t}),...(btn?[btn]:[]))};
+  if(!p)return note("מזג האוויר יופיע כאן כשתוסיפו יעד למסלול.",el("button",{class:"btn sm ghost-b",type:"button","data-add":"place",text:"+ יעד למסלול"}));
+  if(!c||c.id!==p.id||c.name!==p.name||!c.daily?.time){
+    if(p.noGeo)return note(`לא מצאנו את "${p.name}" במפה. נסו לערוך את שם היעד, למשל באנגלית.`,el("button",{class:"btn sm ghost-b",type:"button",text:"עריכת היעד",onclick:()=>openSheet("place",p)}));
+    if(!navigator.onLine)return note("צריך חיבור לאינטרנט כדי לטעון את מזג האוויר.");
+    const tried=wxTried[p.id+p.name];
+    if(!wxBusy&&!tried){setTimeout(()=>loadWeather(),0);return note("טוען את מזג האוויר…")}
+    if(wxBusy)return note("טוען את מזג האוויר…");
+    return note("לא הצלחנו לטעון את מזג האוויר כרגע.",el("button",{class:"btn sm ghost-b",type:"button",text:"לנסות שוב",onclick:()=>{delete wxTried[p.id+p.name];loadWeather(true)}}))}
   const d=c.daily,cur=c.cur,age=Math.floor((Date.now()-c.at)/36e5);card.hidden=false;
   card.replaceChildren(
     el("div",{class:"card-hh"},el("h2",{class:"card-h",text:`מזג האוויר ב${p.name}`}),cur?el("b",{class:"wx-now",text:`${WX[cur.weather_code]?.[0]||""} ${Math.round(cur.temperature_2m)}°`}):null),
