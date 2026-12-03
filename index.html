@@ -36,15 +36,16 @@
       <button class="btn big" type="submit" id="authBtn">כניסה</button>
     </form>
     <button class="link" type="button" id="forgotBtn">שכחתי סיסמה</button>
+    <p class="privacy">🔒 הנתונים שלך פרטיים ונשמרים רק בחשבון שלך. אפשר למחוק את החשבון וכל המידע בכל רגע מההגדרות.</p>
   </div>
 </div>
 
 <!-- ============ APP ============ -->
 <div class="app" id="app" hidden>
-  <div class="offline" id="offline" hidden>אין חיבור — מוצג המידע האחרון שנשמר בטלפון</div>
+  <div class="offline" id="offline" hidden>אין חיבור — מוצג המידע האחרון שנשמר בטלפון. הוצאות חדשות יישלחו כשתתחברו</div>
   <header class="topbar">
     <div class="wordmark"><img src="icons/icon-192.png" alt="" width="28" height="28"><b dir="ltr">Backpack</b></div>
-    <a class="avatar" href="#settings" id="avatar" aria-label="הגדרות וחשבון">?</a>
+    <div class="top-acts"><button class="sos-btn" type="button" id="sosBtn" aria-label="כרטיס חירום">SOS</button><a class="avatar" href="#settings" id="avatar" aria-label="הגדרות וחשבון">?</a></div>
   </header>
   <div class="banner warn" id="status" hidden></div>
 
@@ -176,7 +177,7 @@
       <div class="card-hh"><h2 class="card-h">החותמות שלי</h2><b class="badge-count" id="badgeCount"></b></div>
       <div class="badges" id="badgeGrid"></div>
     </article>
-    <button class="btn ghost" type="button" data-share><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>שיתוף הטיול עם המשפחה</button>
+    <div class="row-btns two-btns"><button class="btn ghost" type="button" data-share><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>שיתוף עם המשפחה</button><button class="btn ghost" type="button" id="bookBtn">📖 ספר הטיול</button></div>
     <div class="list-h"><h2>הדפים</h2></div>
     <div class="entries" id="entries"></div>
   </section>
@@ -224,12 +225,17 @@
       <p class="push-help" id="pushHelp" hidden></p>
     </div>
     <div class="row-btns push-btns"><button class="btn mango" type="button" id="pushOn">הפעלת התראות</button><button class="btn ghost-b" type="button" id="pushTest" hidden>שליחת התראת ניסיון</button><button class="btn ghost-b" type="button" id="pushOff" hidden>כיבוי</button></div>
+    <h3 class="set-h">הטיולים שלי <small>כשהטיול נגמר, שומרים אותו בארכיון ומתחילים טיול חדש. המסמכים נשארים.</small></h3>
+    <div class="set-group" id="tripList"></div>
+    <button class="btn ghost" type="button" id="newTripBtn"><span>סיום הטיול ופתיחת טיול חדש</span></button>
     <h3 class="set-h">חשבון</h3>
     <div class="set-group">
       <div class="set-row"><span>מחובר כ</span><b id="whoami" class="who"></b></div>
       <button class="set-row as-btn" type="button" id="exportBtn"><span>גיבוי כל הנתונים לקובץ</span><b>↓</b></button>
       <button class="set-row as-btn danger" type="button" id="logoutBtn"><span>התנתקות</span><b>←</b></button>
+      <button class="set-row as-btn danger" type="button" id="delAccBtn"><span>מחיקת החשבון וכל הנתונים</span><b>✕</b></button>
     </div>
+    <p class="privacy">🔒 <b>פרטיות:</b> כל מה שאת/ה שומר/ת כאן (הוצאות, יומן, מסמכים ותמונות) נשמר בחשבון שלך בלבד, בתיקייה פרטית. אף משתמש אחר לא יכול לראות אותו, ואנחנו לא מוכרים או משתפים מידע. אפשר להוריד גיבוי או למחוק הכל בכל רגע.</p>
   </section>
   </main>
 
@@ -342,9 +348,31 @@
   <!-- place -->
   <form class="sheet-body" data-sheet="place" id="placeForm" novalidate>
     <label class="fld"><span>שם היעד</span><input id="plName" maxlength="60" placeholder="בנגקוק"></label>
+    <label class="fld"><span>מדינה <small>(לא חובה · בשביל מידע שימושי ומספרי חירום)</small></span><select id="plCountry"></select></label>
     <p class="eyebrow" id="plHint">היעדים נכנסים למסלול לפי הסדר שבו מוסיפים אותם. כשתגיעו, לחצו על היעד כדי לקבל חותמת.</p>
     <button class="btn big lagoon" type="submit" id="plBtn">הוספה למסלול</button>
   </form>
+
+  <!-- country info -->
+  <div class="sheet-body" data-sheet="country" id="ctryBody"></div>
+
+  <!-- emergency card -->
+  <div class="sheet-body" data-sheet="sos">
+    <div id="sosView"></div>
+    <form id="sosForm" class="sos-form" novalidate hidden>
+      <p class="wel-lead">ממלאים פעם אחת, והכרטיס זמין בכפתור SOS גם בלי אינטרנט.</p>
+      <h3 class="set-h">ביטוח נסיעות</h3>
+      <div class="two"><label class="fld"><span>חברת ביטוח</span><input id="sosIns" maxlength="40" placeholder="הראל, פספורטכארד…"></label><label class="fld"><span>מספר פוליסה</span><input id="sosPolicy" maxlength="40" dir="ltr"></label></div>
+      <label class="fld"><span>טלפון החירום של הביטוח</span><input id="sosInsPhone" type="tel" dir="ltr" maxlength="25" placeholder="+972 3 000 0000"></label>
+      <h3 class="set-h">איש קשר בבית</h3>
+      <div class="two"><label class="fld"><span>שם</span><input id="sosName" maxlength="40" placeholder="אמא"></label><label class="fld"><span>טלפון</span><input id="sosPhone" type="tel" dir="ltr" maxlength="25" placeholder="+972 50 000 0000"></label></div>
+      <h3 class="set-h">מידע רפואי</h3>
+      <div class="two"><label class="fld"><span>סוג דם</span><select id="sosBlood"><option value="">לא יודע/ת</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option></select></label><label class="fld"><span>אלרגיות</span><input id="sosAllergy" maxlength="80" placeholder="אין"></label></div>
+      <label class="fld"><span>תרופות קבועות</span><input id="sosMeds" maxlength="120"></label>
+      <label class="fld"><span>שגרירות ישראל ביעד <small>(טלפון או כתובת, לא חובה)</small></span><input id="sosEmb" maxlength="120"></label>
+      <button class="btn big coral" type="submit">שמירת כרטיס החירום</button>
+    </form>
+  </div>
 
   <!-- converter -->
   <div class="sheet-body" data-sheet="convert">
@@ -390,6 +418,12 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============ TRIP BOOK ============ -->
+<div class="book" id="book" role="dialog" aria-modal="true" aria-label="ספר הטיול" hidden>
+  <div class="book-bar"><button class="btn sm ghost-b" type="button" id="bookClose">סגירה</button><small>באייפון: אם לא נפתח, שיתוף ← הדפסה</small><button class="btn sm mango" type="button" id="bookPrint">הדפסה / PDF</button></div>
+  <div class="book-pages" id="bookPages"></div>
+</div>
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>

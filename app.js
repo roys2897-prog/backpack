@@ -60,7 +60,7 @@ const REGIONS = [
   ["latam","דרום ומרכז אמריקה","🦙","USD","TLV → LIM"],["na","ארה״ב וקנדה","🗽","USD","TLV → NYC"],
   ["oceania","אוסטרליה וניו זילנד","🦘","AUD","TLV → SYD"],["other","מקום אחר","🌍","USD","TLV → ?"]];
 const OK_TYPES = ["image/png","image/jpeg","image/webp","image/gif","application/pdf"];
-const DEFAULT_SETTINGS = {name:"",route:"",start:"",end:"",budget:0,defaultCur:"USD",goal:0,goalDate:"",savePct:30,oneWay:false,daily:0,hourly:0,rates:{...DEFAULT_RATES},funds:[],journal:[],places:[]};
+const DEFAULT_SETTINGS = {name:"",route:"",start:"",end:"",budget:0,defaultCur:"USD",goal:0,goalDate:"",savePct:30,oneWay:false,daily:0,sos:{},hourly:0,rates:{...DEFAULT_RATES},funds:[],journal:[],places:[]};
 const STARTER_TASKS = [
   ["מסמכים","דרכון בתוקף לפחות 6 חודשים מיום החזרה"],["מסמכים","לבדוק דרישות ויזה לכל מדינה במסלול"],["מסמכים","לצלם את הדרכון ולשמור בתיק המסמכים"],
   ["מסמכים","ביטוח נסיעות כולל אופנוע וספורט אתגרי"],["מסמכים","רישיון נהיגה בינלאומי"],
@@ -144,23 +144,26 @@ function errText(error){
 }
 async function run(q,msg){const {data,error}=await q;if(error){console.error(error);toast(errText(error));return null}if(msg)toast(msg);return data??true}
 const cacheKey = () => "bp:"+user.id;
-function saveCache(){try{localStorage.setItem(cacheKey(),JSON.stringify({S,tasks,expenses,income,docs}))}catch(e){}}
-function loadCache(){try{const c=JSON.parse(localStorage.getItem(cacheKey())||"null");if(c){S={...DEFAULT_SETTINGS,...c.S};tasks=c.tasks||[];expenses=c.expenses||[];income=c.income||[];docs=c.docs||[];loaded=true;return true}}catch(e){}return false}
+function saveCache(){try{localStorage.setItem(cacheKey(),JSON.stringify({S,tasks,expenses,income,docs,trips}))}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(cacheKey())||"null");if(c){S={...DEFAULT_SETTINGS,...c.S};tasks=c.tasks||[];expenses=c.expenses||[];income=c.income||[];docs=c.docs||[];trips=c.trips||[];loaded=true;return true}}catch(e){}return false}
 function changed(){saveCache();renderAll()}
 async function loadAll(){
-  const [s,t,e,i,d]=await Promise.all([
+  await flushQueue();
+  const [s,t,e,i,d,tr]=await Promise.all([
     sb.from("settings").select("data").maybeSingle(),
     sb.from("tasks").select("*").order("sort"),
     sb.from("expenses").select("*").order("date",{ascending:false}),
     sb.from("income").select("*").order("date",{ascending:false}),
-    sb.from("documents").select("*").order("created_at",{ascending:false})
+    sb.from("documents").select("*").order("created_at",{ascending:false}),
+    sb.from("trips").select("*").order("created_at",{ascending:false})
   ]);
   const bad=[s,t,e,i,d].find(r=>r.error);
   if(bad){console.error(bad.error);status(navigator.onLine?"לא הצלחנו לטעון את הנתונים. משכו למטה או פתחו מחדש.":"אין חיבור — מוצג המידע האחרון שנשמר בטלפון.");return}
   status("");
   if(!s.data){await firstRun();return loadAll()}
   S={...DEFAULT_SETTINGS,...s.data.data,rates:{...DEFAULT_RATES,...(s.data.data?.rates||{})}};
-  tasks=t.data;expenses=e.data;income=i.data;docs=d.data;loaded=true;
+  tasks=t.data;expenses=[...e.data,...pending("expenses")];income=[...i.data,...pending("income")];docs=d.data;loaded=true;
+  if(!tr.error)trips=tr.data||[];
   changed();refreshSigned();
   if(!sheetKind&&needsWelcome())openSheet("welcome");
 }
@@ -176,7 +179,7 @@ async function saveSettings(next,msg){
   if(!ok){S=prev;changed()}
   return !!ok;
 }
-async function removeRow(table,list,row,msg){if(await run(sb.from(table).delete().eq("id",row.id),msg)){const i=list.indexOf(row);if(i>=0)list.splice(i,1);changed();return true}return false}
+async function removeRow(table,list,row,msg){if(row._q){qSet(qGet().filter(x=>x.row.id!==row.id));const i=list.indexOf(row);if(i>=0)list.splice(i,1);changed();toast(msg);return true}if(await run(sb.from(table).delete().eq("id",row.id),msg)){const i=list.indexOf(row);if(i>=0)list.splice(i,1);changed();return true}return false}
 
 /* ================= routing ================= */
 const VIEWS=["home","prep","money","docs","settings","journal"];
@@ -349,8 +352,8 @@ function renderJournal(){
   $("placeList").replaceChildren(...(ps.length?ps.map((p,k)=>el("div",{class:"place"+(p.visited?" done":"")},
       el("button",{class:"place-stamp",type:"button","aria-label":p.visited?`${p.name}: ביקרתי. לחיצה לביטול`:`${p.name}: לסמן שביקרתי`,
         style:{"--r":((k*37)%15-7)+"deg"},onclick:()=>togglePlace(p)},p.visited?ico("check"):String(k+1)),
-      el("div",{class:"place-t"},el("b",{text:p.name}),el("small",{text:p.visited?`ביקרתי ✓ ${p.date?hDate(p.date,{day:"numeric",month:"numeric"}):""}`:"עוד בדרך"})),
-      acts(edBtn("עריכת "+p.name,()=>openSheet("place",p)),delBtn("מחיקת "+p.name,()=>saveSettings({...S,places:ps.filter(x=>x!==p)},"נמחק")))))
+      el("div",{class:"place-t"},el("b",{text:(ctry(p.country)?ctry(p.country)[0]+" ":"")+p.name}),el("small",{text:p.visited?`ביקרתי ✓ ${p.date?hDate(p.date,{day:"numeric",month:"numeric"}):""}`:"עוד בדרך"})),
+      acts(ctry(p.country)?el("button",{class:"x ed info",type:"button","aria-label":"מידע על "+ctry(p.country)[1],title:"מידע על היעד",onclick:()=>openCountry(p.country)},"i"):null,edBtn("עריכת "+p.name,()=>openSheet("place",p)),delBtn("מחיקת "+p.name,()=>saveSettings({...S,places:ps.filter(x=>x!==p)},"נמחק")))))
     :[el("p",{class:"page-t muted",text:"הוסיפו את היעדים בטיול לפי הסדר. כל יעד שתגיעו אליו יקבל חותמת."})]));
   const got=new Set(earnedBadges());
   $("badgeGrid").replaceChildren(...BADGES.map(([id,t,ic],k)=>el("div",{class:"badge"+(got.has(id)?" on":""),style:{"--r":((k*53)%17-8)+"deg"},title:t},el("span",{class:"badge-i"},ico(ic)),el("small",{text:t}))));
@@ -464,7 +467,7 @@ function renderSpend(){
     el("div",{class:"receipt-h"},el("span",{text:d===T.t?"היום":hDate(d,{weekday:"long",day:"numeric",month:"long"})}),el("span",{text:ils(sum(xs,x=>x.ils))})),
     ...xs.map(x=>{const [ic,cv]=EXP[x.cat]||EXP["אחר"];
       return el("div",{class:"line"},el("span",{class:"line-ico",style:{background:cssVar(cv)}},ico(ic)),
-        el("div",{class:"line-t"},el("b",{text:x.note||x.cat}),el("small",{text:x.note?x.cat:""})),
+        el("div",{class:"line-t"},el("b",{text:x.note||x.cat}),el("small",{text:[x._q?"⏳ ממתין לחיבור":"",x.note?x.cat:""].filter(Boolean).join(" · ")})),
         el("div",{class:"line-m"},ils(x.ils),x.cur!=="ILS"?el("small",{text:`${fmt(x.amount,2)} ${x.cur}`}):null),
         acts(edBtn("עריכת הוצאה",()=>openSheet("expense",x)),delBtn("מחיקת הוצאה",()=>removeRow("expenses",expenses,x,"ההוצאה נמחקה"))))}))));
 }
@@ -490,7 +493,7 @@ function renderEarn(){
   $("incomeList").replaceChildren(...Object.entries(g).map(([k,rs])=>el("div",{class:"card",style:{marginBottom:"12px"}},
     el("div",{class:"receipt-h"},el("span",{text:hDate(k+"-01",{month:"long",year:"numeric"})}),el("span",{text:ils(sum(rs,r=>r.amount))})),
     ...rs.map(r=>el("div",{class:"line"},el("span",{class:"line-ico",style:{background:"var(--lagoon)"}},ico("coin")),
-      el("div",{class:"line-t"},el("b",{text:r.source||"הכנסה"}),el("small",{text:[hDate(r.date,{day:"numeric",month:"numeric"}),r.hours?`${fmt(r.hours,2)} שעות`:"",r.note].filter(Boolean).join(" · ")})),
+      el("div",{class:"line-t"},el("b",{text:r.source||"הכנסה"}),el("small",{text:[r._q?"⏳ ממתין לחיבור":"",hDate(r.date,{day:"numeric",month:"numeric"}),r.hours?`${fmt(r.hours,2)} שעות`:"",r.note].filter(Boolean).join(" · ")})),
       el("div",{class:"line-m"},ils(r.amount),r.saved?el("small",{class:"save",text:"לקופה "+ils(r.saved)}):null),
       acts(edBtn("עריכת הכנסה",()=>openSheet("income",r)),delBtn("מחיקת הכנסה",()=>removeRow("income",income,r,"נמחק"))))))));
 }
@@ -608,7 +611,7 @@ $("logoutBtn").addEventListener("click",async()=>{const b=$("logoutBtn");
   try{localStorage.removeItem(cacheKey())}catch(_){}await sb.auth.signOut();location.hash=""});
 
 /* ================= SHEETS ================= */
-const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒"};
+const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘"};
 const EDIT_TITLES={expense:"עריכת הוצאה",income:"עריכת הכנסה",fund:"עריכת סכום",entry:"עריכת דף",place:"עריכת יעד",task:"עריכת משימה",doc:"עריכת מסמך"};
 const SUBMIT={expense:["eBtn","שמירת הוצאה"],income:["iBtn","שמירת הכנסה"],fund:["fBtn","הוספה לקופה"],entry:["jBtn","שמירה ביומן"],place:["plBtn","הוספה למסלול"],task:["tBtn","הוספה לתרמיל"],doc:["dBtn","שמירה בתיק"]};
 let sheetKind=null,lastFocus=null,editing=null;
@@ -617,7 +620,7 @@ function openSheet(kind,item){
   document.querySelectorAll("[data-sheet]").forEach(b=>b.hidden=b.dataset.sheet!==kind);
   $("sheetTitle").textContent=editing?EDIT_TITLES[kind]:SHEET_TITLES[kind];
   if(SUBMIT[kind])$(SUBMIT[kind][0]).textContent=editing?"שמירת השינויים":SUBMIT[kind][1];
-  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome}[kind]||(()=>{}))();
+  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos}[kind]||(()=>{}))();
   $("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;
   const f={expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
   setTimeout(()=>{if(f&&kind!=="doc"&&!editing)$(f).focus({preventScroll:true});else $("sheetClose").focus({preventScroll:true})},kind==="pick"?0:260);
@@ -656,9 +659,10 @@ $("eAmt").addEventListener("input",eConv);
 $("expForm").addEventListener("submit",async e=>{e.preventDefault();const amount=+$("eAmt").value;if(!(amount>0)){toast("כמה זה עלה?");$("eAmt").focus();return}
   const ed=editing,r=eRate();
   const doc={amount,cur:eCur,rate:r,ils:Math.round(amount*r*100)/100,cat:eCat,date:$("eDate").value||today(),note:$("eNote").value.trim()};
+  if(ed?._q){qEdit(expenses,ed,doc);closeSheet();return}
   if(ed){const row=await run(sb.from("expenses").update(doc).eq("id",ed.id).select().single(),"ההוצאה עודכנה");if(row){swapRow(expenses,ed,row);changed();closeSheet()}return}
-  const row=await run(sb.from("expenses").insert(doc).select().single(),`נשמר · ${ils(doc.ils)}`);
-  if(row){expenses.push(row);changed();closeSheet();moneyTab="spend";go("spend");
+  const row=await addRow("expenses",expenses,doc,`נשמר · ${ils(doc.ils)}`);
+  if(row){changed();closeSheet();moneyTab="spend";go("spend");
     const T=tripCalc();if(doc.date===T.t&&T.allowToday&&T.spentToday>T.allowToday)setTimeout(()=>toast(`שימו לב: חרגתם היום מהתקציב ב-${ils(T.spentToday-T.allowToday)}`),2400)}});
 
 // income
@@ -673,9 +677,10 @@ function prepIncome(){const r=editing;amtTouched=!!r;["iAmt","iHours","iNote","i
 $("iAmt").addEventListener("input",()=>{amtTouched=$("iAmt").value!=="";iCalc()});
 $("incForm").addEventListener("submit",async e=>{e.preventDefault();const amount=+$("iAmt").value;if(!(amount>0)){toast("כמה הרווחתם?");$("iAmt").focus();return}
   const doc={date:$("iDate").value||today(),source:$("iSrc").value.trim(),hours:+$("iHours").value||0,rate:+$("iRate").value||0,amount,saved:Math.round(amount*(+$("iPct").value||0))/100,note:$("iNote").value.trim()};
-  const ed=editing;if(ed){const row=await run(sb.from("income").update(doc).eq("id",ed.id).select().single(),"ההכנסה עודכנה");if(row){swapRow(income,ed,row);changed();closeSheet()}return}
-  const row=await run(sb.from("income").insert(doc).select().single(),doc.saved?`${ils(doc.saved)} נכנסו לקופה 🎉`:"נשמר");
-  if(row){income.push(row);changed();closeSheet();moneyTab="earn";go("earn")}});
+  const ed=editing;if(ed?._q){qEdit(income,ed,doc);closeSheet();return}
+  if(ed){const row=await run(sb.from("income").update(doc).eq("id",ed.id).select().single(),"ההכנסה עודכנה");if(row){swapRow(income,ed,row);changed();closeSheet()}return}
+  const row=await addRow("income",income,doc,doc.saved?`${ils(doc.saved)} נכנסו לקופה 🎉`:"נשמר");
+  if(row){changed();closeSheet();moneyTab="earn";go("earn")}});
 
 // existing money (stored in settings.funds, valued at live rates)
 let fCur="ILS";
@@ -722,10 +727,13 @@ $("entryForm").addEventListener("submit",async e=>{e.preventDefault();
   }finally{btn.disabled=false;btn.textContent=ed?"שמירת השינויים":"שמירה ביומן"}});
 
 // place on the route
-function prepPlace(){$("plName").value=editing?.name||"";$("plHint").hidden=!!editing}
+function prepPlace(){$("plName").value=editing?.name||"";$("plHint").hidden=!!editing;
+  const last=[...places()].reverse().find(p=>ctry(p.country));
+  $("plCountry").replaceChildren(el("option",{value:"",text:"בחרו מדינה…"}),...CTRY_SORTED().map(c=>el("option",{value:c,text:`${COUNTRIES[c][0]} ${COUNTRIES[c][1]}`})));
+  $("plCountry").value=editing?(editing.country||""):(last?.country||"")}
 $("placeForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("plName").value.trim();if(!name){$("plName").focus();return}
-  const ed=editing;if(ed){if(await saveSettings({...S,places:places().map(x=>x===ed?{...x,name}:x)},"היעד עודכן"))closeSheet();return}
-  if(await saveSettings({...S,places:[...places(),{id:uid(),name,visited:false,date:""}]},`${name} נוסף למסלול`)){closeSheet();go("journal")}});
+  const ed=editing;if(ed){if(await saveSettings({...S,places:places().map(x=>x===ed?{...x,name,country:$("plCountry").value}:x)},"היעד עודכן"))closeSheet();return}
+  if(await saveSettings({...S,places:[...places(),{id:uid(),name,country:$("plCountry").value,visited:false,date:""}]},`${name} נוסף למסלול`)){closeSheet();go("journal")}});
 
 // welcome: first-time setup (where, when, budget, currency)
 let wRegion="";
@@ -814,7 +822,257 @@ $("docForm").addEventListener("submit",async e=>{e.preventDefault();
   }finally{btn.disabled=false;btn.textContent=ed?"שמירת השינויים":"שמירה בתיק"}});
 
 /* ================= render ================= */
-function renderAll(){renderHome();renderPrep();renderSpend();renderEarn();renderDocs();renderJournal();renderSettings();renderMoney();checkBadges()}
+/* ================= COUNTRIES ================= */
+// code: [flag, name, currency, plug types, emergency numbers, driving side]
+const P3=(p,a,f)=>[["משטרה",p],["אמבולנס",a],["כבאות",f]];
+const E1=n=>[["חירום",n]];
+const EU=(f,n,c,pl)=>[f,n,c,pl,E1("112"),"R"];
+const COUNTRIES={
+  TH:["🇹🇭","תאילנד","THB","A B C O",[["משטרת תיירים","1155"],["משטרה","191"],["אמבולנס","1669"],["כבאות","199"]],"L"],
+  VN:["🇻🇳","וייטנאם","VND","A C D",P3("113","115","114"),"R"],
+  KH:["🇰🇭","קמבודיה","KHR","A C G",P3("117","119","118"),"R"],
+  LA:["🇱🇦","לאוס","LAK","A B C E F",P3("1191","1195","1190"),"R"],
+  ID:["🇮🇩","אינדונזיה","IDR","C F",[["חירום","112"],["משטרה","110"],["אמבולנס","118"]],"L"],
+  MY:["🇲🇾","מלזיה","MYR","G",E1("999"),"L"],
+  SG:["🇸🇬","סינגפור","SGD","G",[["משטרה","999"],["אמבולנס וכבאות","995"]],"L"],
+  PH:["🇵🇭","הפיליפינים","PHP","A B C",E1("911"),"R"],
+  IN:["🇮🇳","הודו","INR","C D M",E1("112"),"L"],
+  NP:["🇳🇵","נפאל","NPR","C D M",P3("100","102","101"),"L"],
+  LK:["🇱🇰","סרי לנקה","LKR","D G M",P3("119","1990","110"),"L"],
+  JP:["🇯🇵","יפן","JPY","A B",[["משטרה","110"],["אמבולנס וכבאות","119"]],"L"],
+  KR:["🇰🇷","דרום קוריאה","KRW","C F",[["משטרה","112"],["אמבולנס וכבאות","119"]],"R"],
+  CN:["🇨🇳","סין","CNY","A C I",P3("110","120","119"),"R"],
+  TW:["🇹🇼","טייוואן","TWD","A B",[["משטרה","110"],["אמבולנס וכבאות","119"]],"R"],
+  HK:["🇭🇰","הונג קונג","HKD","G",E1("999"),"L"],
+  AU:["🇦🇺","אוסטרליה","AUD","I",[["חירום","000"],["מהנייד","112"]],"L"],
+  NZ:["🇳🇿","ניו זילנד","NZD","I",E1("111"),"L"],
+  US:["🇺🇸","ארצות הברית","USD","A B",E1("911"),"R"],
+  CA:["🇨🇦","קנדה","CAD","A B",E1("911"),"R"],
+  MX:["🇲🇽","מקסיקו","MXN","A B",E1("911"),"R"],
+  CR:["🇨🇷","קוסטה ריקה","CRC","A B",E1("911"),"R"],
+  CO:["🇨🇴","קולומביה","COP","A B",E1("123"),"R"],
+  EC:["🇪🇨","אקוודור","USD","A B",E1("911"),"R"],
+  PE:["🇵🇪","פרו","PEN","A B C",P3("105","106","116"),"R"],
+  BO:["🇧🇴","בוליביה","BOB","A C",P3("110","118","119"),"R"],
+  CL:["🇨🇱","צ׳ילה","CLP","C L",P3("133","131","132"),"R"],
+  AR:["🇦🇷","ארגנטינה","ARS","C I",P3("911","107","100"),"R"],
+  BR:["🇧🇷","ברזיל","BRL","C N",P3("190","192","193"),"R"],
+  GB:["🇬🇧","בריטניה","GBP","G",E1("999"),"L"],
+  FR:EU("🇫🇷","צרפת","EUR","C E"),DE:EU("🇩🇪","גרמניה","EUR","C F"),IT:EU("🇮🇹","איטליה","EUR","C F L"),
+  ES:EU("🇪🇸","ספרד","EUR","C F"),PT:EU("🇵🇹","פורטוגל","EUR","C F"),NL:EU("🇳🇱","הולנד","EUR","C F"),
+  GR:EU("🇬🇷","יוון","EUR","C F"),AT:EU("🇦🇹","אוסטריה","EUR","C F"),HR:EU("🇭🇷","קרואטיה","EUR","C F"),
+  CH:EU("🇨🇭","שווייץ","CHF","C J"),CZ:EU("🇨🇿","צ׳כיה","CZK","C E"),HU:EU("🇭🇺","הונגריה","HUF","C F"),
+  PL:EU("🇵🇱","פולין","PLN","C E"),IS:EU("🇮🇸","איסלנד","ISK","C F"),
+  CY:["🇨🇾","קפריסין","EUR","G",E1("112"),"L"],
+  NO:["🇳🇴","נורווגיה","NOK","C F",P3("112","113","110"),"R"],
+  TR:EU("🇹🇷","טורקיה","TRY","C F"),GE:EU("🇬🇪","גאורגיה","GEL","C F"),
+  AE:["🇦🇪","איחוד האמירויות","AED","C D G",P3("999","998","997"),"R"],
+  EG:["🇪🇬","מצרים","EGP","C F",P3("122","123","180"),"R"],
+  JO:["🇯🇴","ירדן","JOD","B C D F G J",E1("911"),"R"],
+  MA:["🇲🇦","מרוקו","MAD","C E",[["משטרה","19"],["אמבולנס וכבאות","15"]],"R"],
+  ZA:["🇿🇦","דרום אפריקה","ZAR","C D M N",[["מהנייד","112"],["משטרה","10111"],["אמבולנס","10177"]],"L"],
+  KE:["🇰🇪","קניה","KES","G",E1("999"),"L"],
+  TZ:["🇹🇿","טנזניה","TZS","D G",E1("112"),"L"]
+};
+const ctry=c=>COUNTRIES[c]||null;
+const CTRY_SORTED=()=>Object.keys(COUNTRIES).sort((a,b)=>COUNTRIES[a][1].localeCompare(COUNTRIES[b][1],"he"));
+// an Israeli phone charger (thin 2-pin plug, type C) fits these sockets
+const chargerFits=pl=>/[CEFJKL]/.test(pl);
+const MFA_PHONE="+972-2-530-3155";
+function telLink(n,label){return el("a",{class:"tel",href:"tel:"+String(n).replace(/[^\d+]/g,"")},el("b",{text:String(n),dir:"ltr"}),label?el("small",{text:label}):null)}
+async function addTaskIfNew(cat,text){
+  if(tasks.some(t=>t.text===text)){toast("כבר ברשימה ✓");return}
+  const row=await run(sb.from("tasks").insert({cat,text,done:false,sort:Date.now()}).select().single(),"נוסף לתרמיל ✓");
+  if(row){tasks.push(row);changed();prepCountry()}}
+let infoCode="";
+function openCountry(code){infoCode=code;openSheet("country");const c=ctry(code);if(c)$("sheetTitle").textContent=`${c[0]} ${c[1]}`}
+function prepCountry(){
+  const c=ctry(infoCode);if(!c){$("ctryBody").replaceChildren();return}
+  const [flag,name,cur,pl,nums,side]=c,fits=chargerFits(pl);
+  const row=(ic,title,...k)=>el("div",{class:"ctry-row"},el("span",{text:ic}),el("div",{},el("b",{text:title}),...k));
+  const visaTask=`לבדוק ויזה ל${name}`,adTask=`מתאם לשקע ל${name} (סוג ${pl.split(" ").join("/")})`;
+  const canCur=curList().includes(cur)&&cur!==S.defaultCur;
+  $("ctryBody").replaceChildren(
+    row("🚨","מספרי חירום",el("div",{class:"tels"},...nums.map(([l,n])=>telLink(n,l)))),
+    row("💱","מטבע",el("p",{text:`${cur} · ${CUR_NAMES[cur]||""}`}),canCur?el("button",{class:"btn sm ghost-b",type:"button",text:`${cur} כמטבע העיקרי`,onclick:async()=>{if(await saveSettings({...S,defaultCur:cur},`המטבע העיקרי עכשיו ${cur}`))prepCountry()}}):null),
+    row("🔌","שקעים",el("p",{},"סוג ",el("bdi",{dir:"ltr",text:pl.split(" ").join(", ")}),". "+(fits?"מטען רגיל של טלפון (תקע דק עם 2 פינים) נכנס. למכשיר עם תקע ישראלי של 3 פינים צריך מתאם.":"המטען הישראלי לא נכנס. צריך מתאם."))),
+    row("🚗","נהיגה",el("p",{text:side==="L"?"נוהגים בצד שמאל של הכביש. זהירות כשחוצים!":"נוהגים בצד ימין, כמו בארץ."})),
+    row("🛂","ויזה",el("p",{text:"הכללים משתנים, אז כדאי לבדוק לפני שטסים."}),el("a",{class:"link",href:"https://www.google.com/search?q="+encodeURIComponent(`ויזה ${name} דרכון ישראלי`),target:"_blank",rel:"noopener",text:"בדיקת דרישות ויזה לדרכון ישראלי ←"})),
+    row("💉","חיסונים",el("p",{text:"קבעו תור במרפאת מטיילים 4–6 שבועות לפני הטיסה. שם יגידו לכם מה צריך ליעד הזה."})),
+    el("div",{class:"row-btns ctry-btns"},
+      el("button",{class:"btn sm mango",type:"button",text:tasks.some(t=>t.text===visaTask)?"✓ ויזה ברשימה":"+ לבדוק ויזה",onclick:()=>addTaskIfNew("מסמכים",visaTask)}),
+      fits?null:el("button",{class:"btn sm mango",type:"button",text:tasks.some(t=>t.text===adTask)?"✓ מתאם ברשימה":"+ מתאם לתרמיל",onclick:()=>addTaskIfNew("ציוד",adTask)})),
+    el("p",{class:"eyebrow",text:"המידע כללי ונכון לזמן הכתיבה. כדאי לוודא כשמגיעים."}));
+}
+
+/* ================= EMERGENCY CARD (works offline: everything comes from the phone's copy) ================= */
+let sosEdit=false;
+const sos=()=>S.sos&&typeof S.sos==="object"?S.sos:{};
+function prepSos(){sosEdit=!(sos().insurer||sos().contactPhone||sos().blood||sos().policy);drawSos()}
+function drawSos(){
+  $("sosView").hidden=sosEdit;$("sosForm").hidden=!sosEdit;
+  if(sosEdit){const s=sos();
+    [["sosIns","insurer"],["sosPolicy","policy"],["sosInsPhone","insPhone"],["sosName","contactName"],["sosPhone","contactPhone"],["sosBlood","blood"],["sosAllergy","allergies"],["sosMeds","meds"],["sosEmb","embassy"]].forEach(([i,k])=>$(i).value=s[k]||"");return}
+  const s=sos(),sec=(cls,title,...k)=>el("div",{class:"sos-sec "+cls},el("h4",{text:title}),...k);
+  const ps=places(),cur=[...ps].reverse().find(p=>p.visited&&ctry(p.country))||ps.find(p=>!p.visited&&ctry(p.country));
+  const codes=[...new Set([cur?.country,...ps.map(p=>p.country)].filter(c=>ctry(c)))].slice(0,4);
+  const insDocs=docs.filter(d=>d.type==="ביטוח");
+  const out=[
+    sec("red","🚨 מספרי חירום מקומיים",...(codes.length?codes.map(c=>{const [f,n,,,nums]=COUNTRIES[c];return el("div",{},el("p",{class:"sos-c",text:`${f} ${n}`}),el("div",{class:"tels"},...nums.map(([l,x])=>telLink(x,l))))})
+      :[el("p",{class:"muted",text:"בחרו מדינה ליעדים במסלול (בלשונית יומן) והמספרים יופיעו כאן. ברוב אירופה: 112."}),el("div",{class:"tels"},telLink("112","אירופה ועוד"))])),
+    sec("","🛡️ ביטוח נסיעות",
+      s.insurer||s.policy?el("p",{},el("b",{text:s.insurer||""}),s.policy?el("span",{text:` · פוליסה `}):null,s.policy?el("b",{text:s.policy,dir:"ltr"}):null):el("p",{class:"muted",text:"עוד לא מילאתם פרטי ביטוח"}),
+      s.insPhone?el("div",{class:"tels"},telLink(s.insPhone,"מוקד החירום של הביטוח")):null,
+      ...insDocs.map(d=>{const u=d.file_path?signed.get(d.file_path)?.url:"";return u?el("a",{class:"link",href:u,target:"_blank",rel:"noopener",text:`פתיחת ${d.title} ←`}):el("p",{class:"muted",text:`${d.title}: נמצא בתיק המסמכים`})})),
+    sec("","🏠 איש קשר בבית",s.contactPhone?el("div",{class:"tels"},telLink(s.contactPhone,s.contactName||"איש קשר")):el("p",{class:"muted",text:"עוד לא מילאתם איש קשר"})),
+    sec("","🩺 מידע רפואי",
+      el("p",{},el("span",{text:"סוג דם: "}),el("b",{text:s.blood||"לא ידוע",dir:"ltr"})),
+      el("p",{},el("span",{text:"אלרגיות: "}),el("b",{text:s.allergies||"אין / לא צוין"})),
+      el("p",{},el("span",{text:"תרופות קבועות: "}),el("b",{text:s.meds||"אין / לא צוין"}))),
+    sec("","🇮🇱 משרד החוץ",el("p",{class:"muted",text:"חדר המצב עונה 24 שעות ביממה לישראלים בחו״ל במצב חירום"}),el("div",{class:"tels"},telLink(MFA_PHONE,"חדר המצב")),
+      s.embassy?el("p",{},el("span",{text:"השגרירות ביעד: "}),el("b",{text:s.embassy})):null),
+    el("button",{class:"btn ghost",type:"button",text:"עריכת הפרטים",onclick:()=>{sosEdit=true;drawSos()}}),
+    el("p",{class:"eyebrow",text:"הכרטיס עובד גם בלי אינטרנט."})];
+  $("sosView").replaceChildren(...out);
+}
+$("sosBtn").addEventListener("click",()=>openSheet("sos"));
+$("sosForm").addEventListener("submit",async e=>{e.preventDefault();document.activeElement?.blur?.();
+  const v=i=>$(i).value.trim();
+  const next={insurer:v("sosIns"),policy:v("sosPolicy"),insPhone:v("sosInsPhone"),contactName:v("sosName"),contactPhone:v("sosPhone"),blood:$("sosBlood").value,allergies:v("sosAllergy"),meds:v("sosMeds"),embassy:v("sosEmb")};
+  if(await saveSettings({...S,sos:next},"כרטיס החירום נשמר ✓")){sosEdit=false;drawSos()}});
+
+/* ================= OFFLINE QUEUE (expenses & income saved with no internet) ================= */
+const qKey=()=>"bp:q:"+user.id;
+function qGet(){try{return JSON.parse(localStorage.getItem(qKey())||"[]")||[]}catch(e){return[]}}
+function qSet(q){try{localStorage.setItem(qKey(),JSON.stringify(q))}catch(e){}}
+const netErr=e=>!navigator.onLine||/fetch|network|load failed|timed? ?out/i.test(e?.message||"");
+async function addRow(table,list,doc,msg){
+  if(navigator.onLine){
+    const {data,error}=await sb.from(table).insert(doc).select().single();
+    if(!error){list.push(data);if(msg)toast(msg);return data}
+    if(!netErr(error)){console.error(error);toast(errText(error));return null}}
+  const row={...doc,id:"q-"+uid(),created_at:new Date().toISOString(),_q:1};
+  qSet([...qGet(),{t:table,row}]);list.push(row);
+  toast("אין חיבור. נשמר בטלפון ויישלח לבד כשתתחברו ⏳");return row}
+function qEdit(list,ed,doc){const row={...ed,...doc};qSet(qGet().map(x=>x.row.id===ed.id?{...x,row}:x));swapRow(list,ed,row);changed();toast("עודכן. יישלח כשתתחברו ⏳")}
+let flushing=null;
+function flushQueue(){
+  if(flushing)return flushing;
+  if(!user||!navigator.onLine||!qGet().length)return Promise.resolve(0);
+  flushing=(async()=>{let sent=0;
+    for(const it of qGet()){const {_q,id,created_at,...doc}=it.row;
+      const {error}=await sb.from(it.t).insert(doc);
+      if(error){console.error(error);break}
+      qSet(qGet().filter(x=>x.row.id!==it.row.id));sent++}
+    if(sent)toast(sent===1?"רשומה שנשמרה בלי חיבור נשלחה ✓":`${sent} רשומות שנשמרו בלי חיבור נשלחו ✓`);
+    return sent})().finally(()=>{flushing=null});
+  return flushing}
+const pending=t=>qGet().filter(x=>x.t===t).map(x=>x.row);
+
+/* ================= TRIPS (archive) ================= */
+let trips=[];
+function tripRange(s){const o={day:"numeric",month:"short",year:"numeric"};return s?.start?`${hDate(s.start,o)}${s.end&&!s.oneWay?" – "+hDate(s.end,o):""}`:""}
+function renderTrips(){
+  const cur=el("div",{class:"set-row trip-row"},el("span",{},el("b",{text:"עכשיו: "+(S.route||"הטיול הנוכחי")}),el("small",{class:"sub",text:tripRange(S)||"עוד בלי תאריכים"})),
+    el("button",{class:"btn sm ghost-b",type:"button",text:"📖 ספר",onclick:()=>openBook({title:S.route||"הטיול שלי",settings:S,expenses})}));
+  $("tripList").replaceChildren(cur,...trips.map(t=>{const s=t.data?.settings||{};
+    return el("div",{class:"set-row trip-row"},el("span",{},el("b",{text:t.title||"טיול"}),el("small",{class:"sub",text:[tripRange(s),(n=>n===1?"דף אחד":`${n} דפים`)((s.journal||[]).length)].filter(Boolean).join(" · ")})),
+      acts(el("button",{class:"btn sm ghost-b",type:"button",text:"📖 ספר",onclick:()=>openBook({title:t.title,settings:s,expenses:t.data?.expenses||[]})}),
+        delBtn("מחיקת "+(t.title||"הטיול"),()=>deleteTrip(t))))}));
+}
+async function deleteTrip(t){
+  if(!await run(sb.from("trips").delete().eq("id",t.id),"הטיול נמחק מהארכיון"))return;
+  const photos=(t.data?.settings?.journal||[]).map(j=>j.photo).filter(Boolean);
+  if(photos.length)sb.storage.from("docs").remove(photos);
+  trips=trips.filter(x=>x!==t);saveCache();renderTrips()}
+async function archiveTrip(){
+  if(qGet().length){toast("יש רשומות שממתינות לחיבור. התחברו לאינטרנט ונסו שוב");return}
+  if(!navigator.onLine){toast("צריך חיבור לאינטרנט כדי לפתוח טיול חדש");return}
+  const b=$("newTripBtn");b.disabled=true;status("שומר את הטיול בארכיון…");
+  try{
+    const title=(S.route||"").trim()||(S.start?"טיול "+hDate(S.start,{month:"long",year:"numeric"}):"הטיול שלי");
+    const tr=await run(sb.from("trips").insert({title,data:{settings:S,tasks,expenses,income}}).select().single());
+    if(!tr)return;
+    trips=[tr,...trips];
+    const del=await Promise.all(["tasks","expenses","income"].map(t=>sb.from(t).delete().eq("user_id",user.id)));
+    const bad=del.find(r=>r.error);
+    if(bad){console.error(bad.error);toast("הטיול נשמר בארכיון, אבל הניקוי לא הושלם. נסו שוב");await loadAll();return}
+    tasks=[];expenses=[];income=[];
+    const keep={name:S.name,rates:S.rates,defaultCur:S.defaultCur,savePct:S.savePct,hourly:S.hourly,sos:S.sos};
+    if(!await saveSettings({...DEFAULT_SETTINGS,...keep}))return;
+    const now=Date.now();await sb.from("tasks").insert(STARTER_TASKS.map(([cat,text],k)=>({cat,text,done:false,sort:now+k})));
+    try{localStorage.removeItem(welKey())}catch(e){}
+    toast("הטיול נשמר בארכיון 📦 מתחילים טיול חדש!");go("home");await loadAll();
+  }finally{b.disabled=false;status("")}
+}
+$("newTripBtn").addEventListener("click",()=>{const b=$("newTripBtn"),sp=b.querySelector("span");
+  if(!b.classList.contains("armed")){b.classList.add("armed");sp.textContent="ללחוץ שוב: הטיול יישמר בארכיון ויתחיל טיול חדש";clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove("armed");sp.textContent="סיום הטיול ופתיחת טיול חדש"},4000);return}
+  clearTimeout(b._t);b.classList.remove("armed");sp.textContent="סיום הטיול ופתיחת טיול חדש";archiveTrip()});
+
+/* ================= TRIP BOOK (print / save as PDF) ================= */
+async function signPaths(paths){
+  const now=Date.now();paths=[...new Set(paths)].filter(p=>p&&!(signed.get(p)?.exp>now+60e3));
+  if(!paths.length||!navigator.onLine)return;
+  const {data,error}=await sb.storage.from("docs").createSignedUrls(paths,3600);
+  if(error){console.error(error);return}
+  data.forEach(x=>{if(x.signedUrl&&x.path)signed.set(x.path,{url:x.signedUrl,exp:now+3600e3})})}
+async function openBook(snap){
+  const s={...DEFAULT_SETTINGS,...snap.settings},ex=snap.expenses||[],ps=Array.isArray(s.places)?s.places:[];
+  const jr=[...(Array.isArray(s.journal)?s.journal:[])].sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  $("bookPages").replaceChildren(el("p",{class:"book-load",text:"מכין את הספר…"}));
+  $("book").hidden=false;document.body.classList.add("book-open");$("bookClose").focus({preventScroll:true});
+  await signPaths(jr.map(j=>j.photo));
+  const dates=[...ex.map(x=>x.date),...jr.map(j=>j.date)].filter(Boolean).sort(),t=today();
+  const from=s.start||dates[0]||"";let to=(s.end&&!s.oneWay?s.end:"")||dates[dates.length-1]||"";
+  if(from&&to>t&&from<=t)to=t;
+  const days=from&&to&&to>=from?dayDiff(from,to)+1:0;
+  const total=sum(ex,x=>x.ils),onTrip=ex.filter(x=>x.cat!=="טיסות"&&(!from||x.date>=from));
+  const avg=days?sum(onTrip,x=>x.ils)/days:0;
+  const byCat={};ex.forEach(x=>byCat[x.cat||"אחר"]=(byCat[x.cat||"אחר"]||0)+(+x.ils||0));const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1])[0];
+  const byDay={};onTrip.forEach(x=>byDay[x.date]=(byDay[x.date]||0)+(+x.ils||0));const big=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];
+  const vis=ps.filter(p=>p.visited),flags=[...new Set(ps.map(p=>ctry(p.country)?.[0]).filter(Boolean))];
+  const nCountries=new Set(vis.map(p=>p.country).filter(c=>ctry(c))).size;
+  const o={day:"numeric",month:"long",year:"numeric"};
+  const range=from?`${hDate(from,o)}${to&&to!==from?" – "+hDate(to,o):""}`:"";
+  const page=(cls,...k)=>el("section",{class:"bpage "+cls},...k);
+  const stats=[[days||"—","ימים בדרך"],[vis.length,"יעדים"],[nCountries||"—","מדינות"],[jr.length,"דפי יומן"],[ils(total),"הוצאות"],[avg?ils(avg):"—","ממוצע ליום"]];
+  $("bookPages").replaceChildren(
+    page("bcover",el("div",{class:"bflags",text:flags.join(" ")||"🎒"}),el("h1",{text:snap.title||s.route||"הטיול שלי",dir:"auto"}),s.name?el("p",{class:"bname",text:s.name}):null,range?el("p",{class:"bdates",text:range}):null,el("small",{text:"ספר הטיול · Backpack"})),
+    page("",el("h2",{text:"הטיול במספרים"}),el("div",{class:"bstats"},...stats.map(([v,k])=>el("div",{},el("b",{text:String(v)}),el("span",{text:k})))),
+      top?el("p",{text:`הכי הרבה כסף הלך על ${top[0]}: ${ils(top[1])} (${Math.round(top[1]/(total||1)*100)}%)`}):null,
+      big?el("p",{text:`היום הכי יקר: ${hDate(big[0],{weekday:"long",day:"numeric",month:"long"})}, ${ils(big[1])}`}):null),
+    ps.length?page("",el("h2",{text:"המסלול"}),el("ol",{class:"broute"},...ps.map(p=>el("li",{class:p.visited?"on":""},el("span",{text:ctry(p.country)?.[0]||"📍"}),el("b",{text:p.name}),el("small",{text:p.visited?(p.date?"✓ "+hDate(p.date,{day:"numeric",month:"numeric"}):"✓"):"לא הגעתי"}))))):"",
+    page("bjournal",el("h2",{text:"היומן"}),...(jr.length?jr.map(j=>{const u=j.photo?signed.get(j.photo)?.url:"";
+      return el("article",{class:"bentry"},el("div",{class:"bentry-h"},el("b",{text:hDate(j.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}),j.place?el("span",{text:"📍 "+j.place}):null),
+        u?el("img",{src:u,alt:""}):null,j.text?el("p",{text:j.text}):null)}):[el("p",{class:"muted",text:"אין דפים ביומן."})]),
+      el("p",{class:"bend",text:"נוצר ב-Backpack 🎒"})));
+}
+function closeBook(){$("book").hidden=true;document.body.classList.remove("book-open")}
+$("bookClose").addEventListener("click",closeBook);
+$("bookPrint").addEventListener("click",()=>{try{window.print()}catch(e){toast("ההדפסה לא נתמכת כאן. נסו מהדפדפן: שיתוף ← הדפסה")}});
+$("bookBtn").addEventListener("click",()=>openBook({title:S.route||"הטיול שלי",settings:S,expenses}));
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("book").hidden)closeBook()});
+
+/* ================= DELETE ACCOUNT ================= */
+$("delAccBtn").addEventListener("click",async()=>{
+  if(!navigator.onLine){toast("צריך חיבור לאינטרנט");return}
+  const w=prompt("מחיקת החשבון תמחק לתמיד את כל מה ששמרת: הטיולים, ההוצאות, היומן, המסמכים והתמונות. אי אפשר לשחזר.\n\nכדי לאשר, כתבו: מחיקה");
+  if(w===null)return;
+  if(w.trim()!=="מחיקה"){toast("לא נמחק. צריך לכתוב בדיוק: מחיקה");return}
+  const b=$("delAccBtn");b.disabled=true;status("מוחק את החשבון…");
+  try{
+    const st=sb.storage.from("docs");
+    for(let k=0;k<50;k++){const {data,error}=await st.list(user.id,{limit:100});if(error)throw error;if(!data?.length)break;
+      const {error:e2}=await st.remove(data.map(f=>`${user.id}/${f.name}`));if(e2)throw e2;if(data.length<100)break}
+    try{const sub=await pushSub();if(sub)await sub.unsubscribe()}catch(e){}
+    const {error}=await sb.rpc("delete_my_account");if(error)throw error;
+    const id=user.id;try{Object.keys(localStorage).filter(k=>k.includes(id)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    status("");location.hash="";await sb.auth.signOut().catch(()=>{});
+    toast("החשבון וכל הנתונים נמחקו");
+  }catch(e){console.error(e);status("");toast("המחיקה לא הושלמה. נסו שוב בעוד רגע")}
+  finally{b.disabled=false}});
+
+function renderAll(){renderHome();renderPrep();renderSpend();renderEarn();renderDocs();renderJournal();renderSettings();renderTrips();renderMoney();checkBadges();if(sheetKind==="sos"&&!sosEdit)drawSos()}
 
 /* ================= auth ================= */
 let mode="in";
@@ -852,7 +1110,7 @@ let booted=null;
 function showApp(){
   $("auth").hidden=true;$("app").hidden=false;
   if(booted===user.id)return;booted=user.id;
-  S={...DEFAULT_SETTINGS};tasks=[];expenses=[];income=[];docs=[];loaded=false;$("barcode").replaceChildren();
+  S={...DEFAULT_SETTINGS};tasks=[];expenses=[];income=[];docs=[];trips=[];loaded=false;$("barcode").replaceChildren();
   loadCache();renderAll();route();loadAll();fetchLive();
 }
 
