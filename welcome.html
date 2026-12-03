@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backpack · כל הטיול שלך, בתרמיל אחד</title>
+<meta name="description" content="אפליקציה בעברית למטיילים: תקציב בשקלים, מסמכים, מסלול ומפה, יומן עם תמונות וקישור להורים. עובדת גם בלי אינטרנט. חינם.">
+<meta property="og:title" content="Backpack · כל הטיול שלך, בתרמיל אחד">
+<meta property="og:description" content="תקציב בשקלים, מסמכים, מסלול, יומן וקישור להורים. בעברית, גם בלי אינטרנט. חינם.">
+<meta property="og:image" content="icons/icon-512.png">
+<meta name="theme-color" content="#3E4A2F">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Secular+One&family=Assistant:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .w{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px 56px}
+  .w-top{display:flex;align-items:center;gap:10px}
+  .w-top img{width:30px;height:30px}
+  .w-top b{font-family:var(--hand);font-size:1.7rem}
+  .w-hero{text-align:center;padding:26px 0 8px}
+  .w-hero img{width:92px;height:92px;border-radius:22px;box-shadow:0 6px 20px rgb(0 0 0/.18)}
+  .w-hero h1{font-family:var(--hand);font-size:3.4rem;line-height:1;margin:14px 0 6px}
+  .w-hero p{font-size:1.15rem;font-weight:700;color:var(--muted);margin:0 auto 18px;max-width:30ch;line-height:1.5}
+  .w-cta{display:inline-block;text-decoration:none;font-size:1.1rem;padding:14px 30px}
+  .w-free{display:block;margin-top:10px;color:var(--muted);font-weight:700;font-size:.9rem}
+  .w h2{font-family:var(--hand);font-size:2.2rem;margin:34px 0 12px}
+  .w-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:420px){.w-grid{gap:9px}.w-f{padding:12px}.w-f p{font-size:.86rem}}@media (max-width:330px){.w-grid{grid-template-columns:1fr}}
+  .w-f{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--lift)}
+  .w-f span{font-size:1.6rem}
+  .w-f b{display:block;font-size:1.05rem;margin:4px 0 2px}
+  .w-f p{margin:0;color:var(--muted);line-height:1.5;font-size:.95rem}
+  .w-steps{margin:0;padding-inline-start:22px;line-height:1.8}
+  .w .card{margin-bottom:12px}
+  .w-note{background:var(--mango-soft);border-radius:var(--r);padding:16px 18px;line-height:1.6}
+  .w-note b{display:block;font-size:1.1rem;margin-bottom:4px}
+  .w-foot{text-align:center;margin-top:34px}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="w-top"><img src="icons/icon-192.png" alt=""><b dir="ltr">Backpack</b></div>
+
+  <section class="w-hero">
+    <img src="icons/icon-512.png" alt="">
+    <h1>כל הטיול שלך, בתרמיל אחד</h1>
+    <p>אפליקציה בעברית למטיילים. כסף, מסמכים, מסלול ויומן במקום אחד, וגם בלי אינטרנט.</p>
+    <a class="btn w-cta" href="./">לפתוח את האפליקציה ←</a>
+    <span class="w-free">חינם · בלי להוריד מחנות</span>
+  </section>
+
+  <h2>מה יש בפנים</h2>
+  <div class="w-grid">
+    <div class="w-f"><span>💰</span><b>תקציב בשקלים</b><p>כל הוצאה במטבע המקומי מומרת לשקלים. רואים כמה נשאר ליום. עובד גם בלי קליטה.</p></div>
+    <div class="w-f"><span>🐷</span><b>חיסכון לפני הטיול</b><p>מגדירים יעד, מוסיפים משכורות ורואים כמה עוד חסר.</p></div>
+    <div class="w-f"><span>🛂</span><b>כל המסמכים במקום אחד</b><p>דרכון, ביטוח, כרטיסי טיסה. בתיקייה פרטית שרק לך יש גישה אליה.</p></div>
+    <div class="w-f"><span>🗺️</span><b>מסלול, מפה ומזג אוויר</b><p>מקלידים יעד, מקבלים הצעות, והמסלול מופיע על המפה.</p></div>
+    <div class="w-f"><span>📖</span><b>יומן עם תמונות</b><p>דף לכל יום, עם חותמות של מדינות. בסוף יוצא ספר טיול להדפסה.</p></div>
+    <div class="w-f"><span>👨‍👩‍👧</span><b>קישור להורים</b><p>המשפחה רואה איפה אתם והיומן. בלי כסף ובלי מסמכים.</p></div>
+    <div class="w-f"><span>🔔</span><b>תזכורות בזמן</b><p>טיסה מחר, ויזה שנגמרת, ביטוח שצריך לחדש.</p></div>
+    <div class="w-f"><span>🆘</span><b>כרטיס חירום</b><p>חדר המצב של משרד החוץ, ביטוח ואנשי קשר. לחיצה אחת.</p></div>
+    <div class="w-f"><span>🗣️</span><b>משפטים בשפה המקומית</b><p>"כמה זה עולה?" ו"בלי חריף" עם הגייה בעברית ושמע.</p></div>
+    <div class="w-f"><span>🎒</span><b>רשימת ציוד</b><p>רשימות מוכנות לפי יעד, וסימון מה כבר בתרמיל.</p></div>
+  </div>
+
+  <h2>איך מתקינים</h2>
+  <article class="card tape lagoon">
+    <h3 class="card-h">באייפון</h3>
+    <ol class="w-steps">
+      <li>פותחים את הקישור ב-<b>Safari</b></li>
+      <li>לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה)</li>
+      <li>בוחרים <b>"הוספה למסך הבית"</b></li>
+    </ol>
+  </article>
+  <article class="card tape">
+    <h3 class="card-h">באנדרואיד</h3>
+    <ol class="w-steps">
+      <li>פותחים את הקישור ב-<b>Chrome</b></li>
+      <li>לוחצים על שלוש הנקודות למעלה</li>
+      <li>בוחרים <b>"התקנת אפליקציה"</b> או "הוספה למסך הבית"</li>
+    </ol>
+  </article>
+
+  <h2>אתם מהראשונים</h2>
+  <div class="w-note">
+    <b>האפליקציה בהרצה, והדעה שלכם חשובה לנו 🙏</b>
+    מה עזר לכם? מה היה מבלבל? מה חסר? ספרו למי ששלח לכם את הקישור. כל הערה עוזרת לשפר.
+  </div>
+  <p class="muted" style="margin-top:14px;line-height:1.6">🔒 הכל נשמר בחשבון שלך בלבד. אף אחד אחר לא רואה את ההוצאות, המסמכים או היומן, ואפשר למחוק את החשבון וכל המידע בכל רגע.</p>
+
+  <div class="w-foot"><a class="btn w-cta" href="./">יוצאים לדרך ←</a></div>
+</div>
+</body>
+</html>
