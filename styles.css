@@ -545,3 +545,6 @@ textarea:focus{outline:0;border-color:var(--mango);background-color:var(--surfac
 .tpl-t b{display:block;font-family:var(--hand);font-size:1.6rem;line-height:1}
 .tpl-t small{color:var(--muted);font-weight:600}
 .pick-btn{min-height:104px}
+
+.push-help{padding:0 16px 14px;font-size:.86rem;color:var(--muted);line-height:1.5}
+.push-btns{margin:0 0 8px}

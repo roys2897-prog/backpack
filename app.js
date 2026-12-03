@@ -530,12 +530,46 @@ function renderSettings(){
       el("span",{class:"rate-k"},el("b",{text:c}),el("small",{text:LIVE.r?.[c]?`${CUR_NAMES[c]||""} · מתעדכן אוטומטית`:`${CUR_NAMES[c]||""} · ₪100 = ${rate(c)?fmt(100/rate(c)):"—"}`})),
       el("input",{type:"number",step:"any",min:"0",inputmode:"decimal",id:"rate-"+c,value:String(rate(c)),disabled:!!LIVE.r?.[c],"aria-label":"שער "+c}))));
   if(user)$("whoami").textContent=user.email;
+  renderPush();
 }
 $("setForm").addEventListener("submit",e=>{e.preventDefault();
   const s=$("sStart").value,en=$("sEnd").value;if(s&&en&&en<s){toast("תאריך החזרה לפני היציאה");return}
   document.activeElement?.blur?.();
   saveSettings({...S,name:$("sName").value.trim(),route:$("sRoute").value.trim(),start:s,end:en,budget:+$("sBudget").value||0,defaultCur:$("sCur").value,
     goal:+$("sGoal").value||0,goalDate:$("sGoalDate").value,savePct:clamp(+$("sPct").value||0,0,100),hourly:+$("sHourly").value||0},"נשמר ✓")});
+/* ---- push notifications ---- */
+const pushOk=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const isIOS=()=>!/Android/i.test(navigator.userAgent)&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1));
+const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function b64u(s){const p="=".repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function pushSub(){if(!pushOk())return null;const r=await navigator.serviceWorker.getRegistration();return r?r.pushManager.getSubscription():null}
+async function renderPush(){
+  const st=$("pushState"),help=$("pushHelp"),on=$("pushOn"),off=$("pushOff"),test=$("pushTest");
+  const show=(state,msg,mode)=>{st.textContent=state;help.hidden=!msg;help.textContent=msg||"";on.hidden=mode!=="off";off.hidden=test.hidden=mode!=="on"};
+  if(isIOS()&&!installed())return show("צריך להתקין קודם","באייפון התראות עובדות רק מהאפליקציה שעל מסך הבית. הוסיפו את Backpack למסך הבית (שיתוף ← הוספה למסך הבית), פתחו אותה משם, וחזרו לכאן.","none");
+  if(!pushOk()||!cfg.vapidPublicKey)return show("לא נתמך בדפדפן הזה","נסו מ-Chrome באנדרואיד, או מהאפליקציה שעל מסך הבית באייפון.","none");
+  if(Notification.permission==="denied")return show("חסום","ההתראות נחסמו. אפשר לאשר אותן מחדש בהגדרות הטלפון ← התראות ← Backpack (או בהגדרות האתר בדפדפן).","none");
+  const sub=await pushSub();
+  if(sub&&Notification.permission==="granted")show("פעיל ✓","",'on');else show("כבוי","","off");
+}
+$("pushOn").addEventListener("click",async()=>{const b=$("pushOn");b.disabled=true;
+  try{
+    const perm=await Notification.requestPermission();if(perm!=="granted"){toast("לא אושרו התראות");return}
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(cfg.vapidPublicKey)});
+    const j=sub.toJSON();
+    const ok=await run(sb.from("push_subs").upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,user_id:user.id},{onConflict:"endpoint"}),"ההתראות הופעלו 🔔");
+    if(!ok)await sub.unsubscribe();
+  }catch(e){console.error(e);toast("לא הצלחנו להפעיל התראות במכשיר הזה")}
+  finally{b.disabled=false;renderPush()}});
+$("pushOff").addEventListener("click",async()=>{const sub=await pushSub();
+  if(sub){await sb.from("push_subs").delete().eq("endpoint",sub.endpoint);await sub.unsubscribe()}toast("ההתראות כובו");renderPush()});
+$("pushTest").addEventListener("click",async()=>{const sub=await pushSub();if(!sub)return;
+  try{const {error}=await sb.functions.invoke("daily-reminders",{body:{test:sub.endpoint}});
+    if(error)throw error;toast("נשלחה התראת ניסיון. היא אמורה להופיע תוך כמה שניות")}
+  catch(e){console.error(e);const reg=await navigator.serviceWorker.ready;
+    reg.showNotification("Backpack 🎒",{body:"ההתראות עובדות במכשיר. (השרת עוד לא מחובר, אז התזכורות היומיות יתחילו אחרי ההגדרה ב-Supabase)",icon:"icons/icon-192.png",badge:"icons/icon-192.png"})}});
+
 $("saveRates").addEventListener("click",()=>{const rates={...S.rates};
   document.querySelectorAll("[id^=rate-]").forEach(i=>{const v=+i.value;if(v>0&&!i.disabled)rates[i.id.slice(5)]=v});rates.ILS=1;
   document.activeElement?.blur?.();saveSettings({...S,rates},"השערים נשמרו")});
