@@ -39,7 +39,7 @@
   const kids = [
     el("h1", { text: name ? `הטיול של ${name}` : "הטיול" }),
     d.route ? el("p", { class: "sh-route", text: d.route.toUpperCase() }) : null,
-    el("p", { class: "sh-sub", text: [status, here ? `עכשיו ב${here.name} ${flag(here.country)}` : ""].filter(Boolean).join(" · ") }),
+    (sub => sub ? el("p", { class: "sh-sub", text: sub }) : null)([status, here ? `עכשיו ב${here.name} ${flag(here.country)}` : ""].filter(Boolean).join(" · ")),
   ];
   if (pls.length) kids.push(el("article", { class: "card tape lagoon" }, el("h2", { class: "card-h", text: "המסלול" }),
     ...pls.map(p => el("div", { class: "sh-pl" + (p.visited ? " on" : "") }, el("span", { text: flag(p.country) }), el("b", { text: p.name }),
@@ -52,5 +52,5 @@
         return ps.length > 1 ? [el("div", { class: "sh-ph" }, ...ps.map(u => el("img", { src: u, alt: "", loading: "lazy" })))] : ps.map(u => el("img", { src: u, alt: "", loading: "lazy" })); })(),
       e.text ? el("p", { text: e.text }) : null)) : [el("p", { class: "muted", text: "עוד אין דפים ביומן." })])));
   kids.push(el("p", { class: "sh-foot", text: "הדף מתעדכן לבד. רעננו כדי לראות דפים חדשים." }));
-  out.replaceChildren(...kids);
+  out.replaceChildren(...kids.filter(Boolean));
 })();
