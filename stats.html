@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>נתוני שימוש · Backpack</title>
+<meta name="theme-color" content="#3E4A2F">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Secular+One&family=Assistant:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .ad{max-width:640px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px 56px}
+  .ad-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .ad-top a{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+  .ad-top img{width:30px;height:30px}
+  .ad-top b{font-family:var(--hand);font-size:1.7rem}
+  .ad h1{font-family:var(--hand);font-size:3rem;line-height:1;margin:20px 0 2px}
+  .ad .sub{color:var(--muted);font-weight:700;margin:0 0 18px}
+  .ad h2{font-family:var(--hand);font-size:2rem;margin:26px 0 10px}
+  .ad-big{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .ad-n{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 12px;box-shadow:var(--lift);text-align:center}
+  .ad-n b{display:block;font-family:var(--display);font-size:2rem;line-height:1.1}
+  .ad-n span{color:var(--muted);font-weight:700;font-size:.88rem}
+  .ad-n small{display:block;color:var(--lagoon);font-weight:800;font-size:.8rem;margin-top:2px}
+  .ad-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px 16px;box-shadow:var(--lift)}
+  .ad-list div{display:flex;justify-content:space-between;padding:10px 0;border-top:1px dashed var(--line);font-weight:700}
+  .ad-list div:first-child{border:0}
+  .ad-list b{font-family:var(--display)}
+  .ad-chart{display:flex;align-items:flex-end;gap:5px;height:130px;padding:10px 12px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--lift)}
+  .ad-chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+  .ad-chart i{display:block;width:100%;min-height:3px;background:var(--mango);border-radius:5px 5px 0 0}
+  .ad-chart em{font-style:normal;font-size:.7rem;font-weight:800;color:var(--muted)}
+  .ad-days{display:flex;gap:5px;padding:4px 12px 0;font-size:.62rem;color:var(--muted);font-weight:700}
+  .ad-days span{flex:1;text-align:center}
+  .ad-msg{text-align:center;padding:60px 10px;color:var(--muted);font-weight:700}
+  .ad-note{color:var(--muted);font-size:.88rem;margin-top:22px;line-height:1.6}
+  @media (max-width:380px){.ad-big{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="ad">
+  <div class="ad-top"><a href="./"><img src="icons/icon-192.png" alt=""><b dir="ltr">Backpack</b></a><button class="btn sm ghost-b" type="button" id="re">רענון</button></div>
+  <div id="out"><p class="ad-msg">טוען…</p></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+(async function () {
+  const out = document.getElementById("out"), cfg = window.BACKPACK_CONFIG || {};
+  const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, v] of Object.entries(p)) { if (v == null) continue; if (a === "class") e.className = v; else if (a === "text") e.textContent = v; else if (a === "style") e.style.cssText = v; else e.setAttribute(a, v); } for (const c of k) if (c != null && c !== false) e.append(c); return e; };
+  const msg = (t, link) => out.replaceChildren(el("p", { class: "ad-msg" }, t, link ? el("br") : null, link ? el("a", { href: "./", text: "לכניסה לאפליקציה" }) : null));
+  const n = v => Number(v || 0).toLocaleString("he-IL");
+  const sb = supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  async function load() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return msg("צריך להתחבר לאפליקציה קודם.", true);
+    const { data: d, error } = await sb.rpc("app_stats");
+    if (error) return msg(error.code === "42501" ? "הדף הזה פתוח רק למנהל האפליקציה." : navigator.onLine ? "לא הצלחנו לטעון. נסו שוב בעוד רגע." : "אין חיבור לאינטרנט.");
+    const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
+    const days = d.daily || [], max = Math.max(1, ...days.map(x => x.n));
+    const big = (v, l, s) => el("div", { class: "ad-n" }, el("b", { text: n(v) }), el("span", { text: l }), s ? el("small", { text: s }) : null);
+    const row = (l, v) => el("div", {}, el("span", { text: l }), el("b", { text: v }));
+    out.replaceChildren(
+      el("h1", { text: "נתוני שימוש" }),
+      el("p", { class: "sub", text: "רק מספרים. לא רואים מה מישהו שמר." }),
+      el("div", { class: "ad-big" },
+        big(d.users, "נרשמו בסך הכל", d.new7 ? `+${n(d.new7)} השבוע` : null),
+        big(d.active7, "השתמשו השבוע", pct(d.active7, d.users) + " מהמשתמשים"),
+        big(d.active30, "השתמשו החודש")),
+      el("h2", { text: "הרשמות ב-14 הימים האחרונים" }),
+      el("div", { class: "ad-chart", "aria-label": "הרשמות לפי יום" }, ...days.map(x => el("div", { title: `${x.d}: ${x.n}` }, x.n ? el("em", { text: x.n }) : null, el("i", { style: `height:${x.n / max * 100}%` })))),
+      el("div", { class: "ad-days" }, ...days.map((x, k) => el("span", { text: k % 2 ? "" : new Date(x.d + "T00:00").toLocaleDateString("he-IL", { day: "numeric", month: "numeric" }) }))),
+      el("h2", { text: "במה משתמשים" }),
+      el("div", { class: "ad-list" },
+        row("הגדירו טיול", `${n(d.withTrip)} (${pct(d.withTrip, d.users)})`),
+        row("הוצאות שנרשמו", n(d.expenses)),
+        row("מסמכים בתיקים", n(d.docs)),
+        row("יעדים במסלולים", n(d.places)),
+        row("דפי יומן", n(d.journal)),
+        row("שיתפו קישור עם המשפחה", n(d.shares)),
+        row("מתחלקים בהוצאות עם חברים", n(d.splitUsers)),
+        row("הפעילו התראות", n(d.push))),
+      el("p", { class: "ad-note", text: "\"השתמשו\" = הוסיפו או שינו משהו באפליקציה. מי שרק פתח והסתכל לא נספר." }));
+  }
+  document.getElementById("re").addEventListener("click", load);
+  try { await load(); } catch (e) { console.error(e); msg("לא הצלחנו לטעון. נסו שוב בעוד רגע."); }
+})();
+</script>
+</body>
+</html>

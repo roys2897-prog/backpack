@@ -165,7 +165,7 @@ async function loadAll(){
   tasks=t.data;expenses=[...e.data,...pending("expenses")];income=[...i.data,...pending("income")];docs=d.data;loaded=true;
   if(!tr.error)trips=tr.data||[];
   changed();refreshSigned();
-  if(!sheetKind&&needsWelcome())openSheet("welcome");
+  if(!sheetKind&&$("stories").hidden&&needsWelcome()){if(storiesSeen())openSheet("welcome");else openStories(()=>openSheet("welcome"))}
   loadWeather();
 }
 async function firstRun(){
@@ -617,7 +617,7 @@ $("logoutBtn").addEventListener("click",async()=>{const b=$("logoutBtn");
   try{localStorage.removeItem(cacheKey())}catch(_){}await sb.auth.signOut();location.hash=""});
 
 /* ================= SHEETS ================= */
-const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן",visa:"ספירת ימי ויזה"};
+const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"ברוכים הבאים ל־Backpack 🎒",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן",visa:"ספירת ימי ויזה",split:"הוצאה משותפת 🤝"};
 const EDIT_TITLES={booking:"עריכת הזמנה",expense:"עריכת הוצאה",income:"עריכת הכנסה",fund:"עריכת סכום",entry:"עריכת דף",place:"עריכת יעד",task:"עריכת משימה",doc:"עריכת מסמך"};
 const SUBMIT={booking:["bkBtn","שמירת ההזמנה"],expense:["eBtn","שמירת הוצאה"],income:["iBtn","שמירת הכנסה"],fund:["fBtn","הוספה לקופה"],entry:["jBtn","שמירה ביומן"],place:["plBtn","הוספה למסלול"],task:["tBtn","הוספה לתרמיל"],doc:["dBtn","שמירה בתיק"]};
 let sheetKind=null,lastFocus=null,editing=null;
@@ -626,9 +626,9 @@ function openSheet(kind,item){
   document.querySelectorAll("[data-sheet]").forEach(b=>b.hidden=b.dataset.sheet!==kind);
   $("sheetTitle").textContent=editing?EDIT_TITLES[kind]:SHEET_TITLES[kind];
   if(SUBMIT[kind])$(SUBMIT[kind][0]).textContent=editing?"שמירת השינויים":SUBMIT[kind][1];
-  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases,visa:prepVisa}[kind]||(()=>{}))();
+  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases,visa:prepVisa,split:prepSplit}[kind]||(()=>{}))();
   $("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;
-  const f={booking:"bTitle",expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
+  const f={split:"spDesc",booking:"bTitle",expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
   setTimeout(()=>{if(f&&kind!=="doc"&&!editing)$(f).focus({preventScroll:true});else $("sheetClose").focus({preventScroll:true})},kind==="pick"?0:260);
   document.body.style.overflow="hidden";
 }
@@ -1372,7 +1372,129 @@ function renderWeek(T){
   c.hidden=false;
   c.replaceChildren(el("h2",{class:"card-h",text:"השבוע שלך"}),el("div",{class:"stats"},stat("הוצאות",ils(sp),`≈ ${ils(sp/days)} ליום`),stat("דפים ביומן",String(pg),pg?"":"מה קרה השבוע?"),stat("מקומות חדשים",String(np))))}
 
-function renderAll(){renderBookings();renderShareBox();renderHome();renderPrep();renderSpend();renderEarn();renderDocs();renderJournal();renderSettings();renderTrips();renderMoney();checkBadges();if(sheetKind==="sos"&&!sosEdit)drawSos()}
+function renderAll(){renderBookings();renderShareBox();renderHome();renderPrep();renderSpend();renderSplit();renderEarn();renderDocs();renderJournal();renderSettings();renderTrips();renderMoney();checkBadges();if(sheetKind==="sos"&&!sosEdit)drawSos()}
+
+
+/* ================= STORIES: a swipeable intro for new users (tap = next, hold = pause) ================= */
+const STORIES=[
+  {bg:"jungle",em:"🎒",h:"ברוכים הבאים ל־Backpack",p:"כל הטיול שלך, בתרמיל אחד. חצי דקה ואתם מכירים הכל."},
+  {bg:"coral",em:"💰",h:"כמה נשאר להיום?",p:"מוסיפים הוצאה במטבע המקומי, והאפליקציה ממירה לשקלים ומראה כמה נשאר לכם להיום. עובד גם בלי קליטה.",demo:["฿350 ← ₪36","נשאר להיום ₪214"]},
+  {bg:"indigo",em:"🛂",h:"הדרכון תמיד איתך",p:"מצלמים פעם אחת את הדרכון, הביטוח והכרטיסים. הם מחכים כאן כשצריך להציג אותם.",demo:["דרכון · בתוקף עד 2031","ביטוח · עוד 87 ימים"]},
+  {bg:"lagoon",em:"🗺️",h:"המסלול והיומן",p:"מוסיפים יעדים ורואים אותם על המפה, עם מזג האוויר. בכל יום אפשר לכתוב דף ביומן ולהוסיף תמונות.",demo:["בנגקוק ✓","צ׳יאנג מאי","פאי"]},
+  {bg:"mango",em:"🤝",h:"מתחלקים בלי ויכוחים",p:"שילמת על ההוסטל, החבר על המונית? רושמים, והאפליקציה מחשבת מי חייב למי.",demo:["דני חייב לך ₪120"]},
+  {bg:"plum",em:"👨‍👩‍👧",h:"ההורים רגועים",p:"שולחים להם קישור, והם רואים איפה אתם ואת היומן. בלי כסף ובלי מסמכים.",demo:["עכשיו בצ׳יאנג מאי 🇹🇭"]},
+  {bg:"sky",em:"🔔",h:"שומרים עליכם",p:"תזכורת יום לפני טיסה, התראה לפני שהוויזה נגמרת, וכרטיס חירום בלחיצה אחת.",demo:["✈️ מחר: טיסה להאנוי 07:40"]},
+  {bg:"jungle",em:"✈️",h:"יוצאים לדרך",p:"כמה שאלות קצרות על הטיול, ואתם מוכנים.",cta:"בואו נתחיל"}];
+const ST_MS=6500,stKey="bp:stories";
+let stI=0,stT=0,stStart=0,stLeft=ST_MS,stPaused=false,stAfter=null,stHold=0,stDown=0;
+const storiesSeen=()=>{try{return !!localStorage.getItem(stKey)}catch(e){return true}};
+function openStories(after){stAfter=after||null;$("stories").hidden=false;document.body.style.overflow="hidden";
+  $("stBars").replaceChildren(...STORIES.map(()=>el("i",{},el("b"))));stShow(0);setTimeout(()=>$("stClose").focus({preventScroll:true}),50)}
+function closeStories(){clearTimeout(stT);clearTimeout(stHold);$("stories").hidden=true;document.body.style.overflow="";try{localStorage.setItem(stKey,"1")}catch(e){}
+  const a=stAfter;stAfter=null;if(a)a()}
+function stShow(i){if(i>=STORIES.length){closeStories();return}
+  stI=Math.max(0,i);const s=STORIES[stI];stPaused=false;$("stories").dataset.bg=s.bg;
+  [...$("stBars").children].forEach((b,k)=>{const f=b.firstChild;f.style.transition="none";f.style.width=k<stI||(k===stI&&s.cta)?"100%":"0%"});
+  const sl=$("stSlide");
+  sl.replaceChildren(...[el("div",{class:"st-em",text:s.em}),el("h2",{text:s.h}),el("p",{text:s.p}),
+    s.demo?el("div",{class:"st-demo"},...s.demo.map(t=>el("span",{text:t}))):null,
+    s.cta?el("button",{class:"btn big st-cta",type:"button",text:s.cta,onclick:closeStories}):null].filter(Boolean));
+  sl.classList.remove("in");void sl.offsetWidth;sl.classList.add("in");
+  stLeft=ST_MS;stRun()}
+function stRun(){clearTimeout(stT);if(STORIES[stI].cta)return;
+  stStart=Date.now();const f=$("stBars").children[stI].firstChild;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition=`width ${stLeft}ms linear`;f.style.width="100%"}));
+  stT=setTimeout(()=>stShow(stI+1),stLeft)}
+function stPause(){if(stPaused||STORIES[stI].cta)return;stPaused=true;clearTimeout(stT);stLeft=Math.max(300,stLeft-(Date.now()-stStart));
+  const f=$("stBars").children[stI].firstChild;f.style.width=getComputedStyle(f).width;f.style.transition="none"}
+function stResume(){if(stPaused){stPaused=false;stRun()}}
+// tap on the left side = next (RTL), right side = back; holding pauses
+$("stNav").addEventListener("pointerdown",e=>{stDown=Date.now();clearTimeout(stHold);stHold=setTimeout(stPause,180)});
+$("stNav").addEventListener("pointerup",e=>{clearTimeout(stHold);const held=Date.now()-stDown>=250;
+  if(held){stResume();return}
+  const r=$("stories").getBoundingClientRect(),back=e.clientX>r.left+r.width*.67;stShow(back?stI-1:stI+1)});
+$("stNav").addEventListener("pointercancel",()=>{clearTimeout(stHold);stResume()});
+$("stNav").addEventListener("contextmenu",e=>e.preventDefault());
+$("stClose").addEventListener("click",closeStories);
+addEventListener("keydown",e=>{if($("stories").hidden)return;
+  if(e.key==="Escape")closeStories();else if(e.key==="ArrowLeft")stShow(stI+1);else if(e.key==="ArrowRight")stShow(stI-1)});
+document.addEventListener("visibilitychange",()=>{if($("stories").hidden)return;if(document.hidden)stPause();else stResume()});
+$("tourBtn").addEventListener("click",()=>openStories());
+
+/* ================= SPLIT: shared costs with trip partners (kept in settings, no extra table) ================= */
+const split=()=>{const s=S.split&&typeof S.split==="object"?S.split:{};return{people:Array.isArray(s.people)?s.people:[],items:Array.isArray(s.items)?s.items:[]}};
+const pName=id=>id==="me"?"אני":(split().people.find(p=>p.id===id)?.name||"?");
+function balances(){const b={me:0};split().people.forEach(p=>b[p.id]=0);
+  for(const x of split().items){
+    if(x.kind==="settle"){if(x.from in b)b[x.from]+=x.ils;if(x.to in b)b[x.to]-=x.ils;continue}
+    const w=(x.with||[]).filter(id=>id in b);if(!w.length||!(x.by in b))continue;
+    b[x.by]+=x.ils;w.forEach(id=>b[id]-=x.ils/w.length)}
+  return b}
+// fewest payments that settle everyone
+function settleUps(){const b=balances(),cr=[],db=[];
+  for(const[id,v]of Object.entries(b)){const r=Math.round(v*100)/100;if(r>0.5)cr.push([id,r]);else if(r<-0.5)db.push([id,-r])}
+  cr.sort((a,c)=>c[1]-a[1]);db.sort((a,c)=>c[1]-a[1]);const out=[];let i=0,j=0;
+  while(i<db.length&&j<cr.length){const m=Math.min(db[i][1],cr[j][1]);out.push({from:db[i][0],to:cr[j][0],ils:Math.round(m*100)/100});
+    db[i][1]-=m;cr[j][1]-=m;if(db[i][1]<0.5)i++;if(cr[j][1]<0.5)j++}
+  return out}
+const owesTxt=({from,to,ils:v})=>from==="me"?`את/ה חייב/ת ל${pName(to)} ${ils(v)}`:to==="me"?`${pName(from)} חייב/ת לך ${ils(v)}`:`${pName(from)} חייב/ת ל${pName(to)} ${ils(v)}`;
+async function saveSplit(next,msg){return saveSettings({...S,split:{...split(),...next}},msg)}
+function renderSplit(){
+  const card=$("splitCard");if(!card)return;const {people,items}=split();
+  const addP=el("form",{class:"sp-add",novalidate:true},el("input",{id:"spNew",maxlength:"20",placeholder:"שם של חבר/ה לטיול","aria-label":"שם"}),el("button",{class:"btn sm ghost-b",type:"submit",text:"+ הוספה"}));
+  addP.addEventListener("submit",async e=>{e.preventDefault();const n=$("spNew").value.trim();if(!n){$("spNew").focus();return}
+    if(people.some(p=>p.name===n)){toast("השם הזה כבר ברשימה");return}
+    await saveSplit({people:[...people,{id:uid(),name:n}]},`${n} נוסף/ה`)});
+  if(!people.length){card.replaceChildren(el("h2",{class:"card-h",text:"מתחלקים עם חברים"}),
+    el("p",{class:"muted",text:"טסים עם עוד מישהו? הוסיפו אותו, רשמו מי שילם על מה, ונחשב לכם מי חייב למי."}),addP);return}
+  const ups=settleUps();
+  const chips=el("div",{class:"chips wrap sp-people"},...people.map(p=>{const used=items.some(x=>x.by===p.id||x.from===p.id||x.to===p.id||(x.with||[]).includes(p.id));
+    return el("span",{class:"chip"},p.name,used?null:el("button",{class:"x",type:"button","aria-label":`הסרת ${p.name}`,text:"✕",onclick:()=>saveSplit({people:people.filter(q=>q.id!==p.id)},`${p.name} הוסר/ה`)}))}));
+  const recent=items.slice(-6).reverse();
+  card.replaceChildren(...[
+    el("div",{class:"card-hh"},el("h2",{class:"card-h",text:"מתחלקים עם חברים"}),el("button",{class:"btn sm coral",type:"button",text:"+ הוצאה משותפת",onclick:()=>openSheet("split")})),
+    ups.length?el("div",{class:"sp-bal"},...ups.map(u=>el("div",{class:"sp-row"+(u.to==="me"?" plus":u.from==="me"?" minus":"")},el("b",{text:owesTxt(u)}),
+      el("button",{class:"btn sm ghost-b",type:"button",text:"סגרנו ✓",onclick:async()=>{
+        await saveSplit({items:[...split().items,{id:uid(),kind:"settle",from:u.from,to:u.to,ils:u.ils,date:today()}]},"מעולה, סגרתם 🤝")}}))))
+      :el("p",{class:"sp-even",text:items.length?"כולם מאוזנים 🤝":"עוד אין הוצאות משותפות."}),
+    recent.length?el("ul",{class:"sp-list"},...recent.map(x=>el("li",{},
+      el("span",{text:x.kind==="settle"?`🤝 ${pName(x.from)} ← ${pName(x.to)}`:`${x.desc||"הוצאה"} · שילם/ה: ${pName(x.by)}`}),
+      el("b",{text:x.kind==="settle"?ils(x.ils):x.cur==="ILS"?ils(x.amount):`${fmt(x.amount)} ${x.cur}`}),
+      el("button",{class:"x",type:"button","aria-label":"מחיקה",text:"✕",onclick:e=>delSplit(x,e.currentTarget)})))):null,
+    el("details",{class:"sp-more"},el("summary",{text:`חברים לטיול (${people.length})`}),chips,addP)].filter(Boolean))}
+async function delSplit(x,btn){
+  if(!btn.classList.contains("armed")){btn.classList.add("armed");btn.textContent="למחוק?";setTimeout(()=>{if(btn.isConnected){btn.classList.remove("armed");btn.textContent="✕"}},3000);return}
+  if(!await saveSplit({items:split().items.filter(y=>y.id!==x.id)},"נמחק"))return;
+  const ex=x.expId&&expenses.find(e=>e.id===x.expId);if(ex)removeRow("expenses",expenses,ex,"נמחק גם מההוצאות שלך")}
+let spCur="",spBy="me",spWith=[];
+const spRate=()=>rate(spCur);
+function spConv(){const a=+$("spAmt").value,n=spWith.length;
+  $("spConv").textContent=!a?" ":`${spCur==="ILS"?"":"≈ "+ils(a*spRate())+" · "}${n?`כל אחד ${ils(a*spRate()/n)}`:"בחרו בין מי מתחלקים"}`}
+function prepSplit(){const {people}=split();spCur=S.defaultCur||"USD";spBy="me";spWith=["me",...people.map(p=>p.id)];
+  ["spDesc","spAmt"].forEach(i=>$(i).value="");$("spMine").checked=true;
+  const main=[...new Set([S.defaultCur,"ILS","USD"])].filter(Boolean);
+  const drawCur=()=>$("spCurRow").replaceChildren(...main.map(c=>el("button",{class:"chip",type:"button",role:"radio","aria-checked":String(c===spCur),text:c,onclick:()=>{spCur=c;drawCur();spConv()}})));
+  drawCur();
+  const all=[["me","אני"],...people.map(p=>[p.id,p.name])];
+  radioChips($("spBy"),all.map(([v,l])=>[v,l]),spBy,v=>spBy=v);
+  const drawWith=()=>$("spWith").replaceChildren(...all.map(([v,l])=>el("button",{class:"chip",type:"button","aria-pressed":String(spWith.includes(v)),text:l,
+    onclick:()=>{spWith=spWith.includes(v)?spWith.filter(x=>x!==v):[...spWith,v];drawWith();spConv();$("spMineRow").hidden=!spWith.includes("me")}})));
+  drawWith();$("spMineRow").hidden=false;spConv();
+  $("spEmpty").hidden=!!people.length;$("splitForm").querySelectorAll(".sp-needs").forEach(n=>n.hidden=!people.length)}
+$("spAmt").addEventListener("input",spConv);
+$("splitForm").addEventListener("submit",async e=>{e.preventDefault();
+  if(!split().people.length){$("spEmptyName").focus();return}
+  const amount=+$("spAmt").value,desc=$("spDesc").value.trim();
+  if(!(amount>0)){toast("כמה זה עלה?");$("spAmt").focus();return}
+  if(!spWith.length){toast("בין מי מתחלקים?");return}
+  document.activeElement?.blur?.();
+  const r=spRate(),item={id:uid(),date:today(),desc,amount,cur:spCur,rate:r,ils:Math.round(amount*r*100)/100,by:spBy,with:[...spWith]};
+  if($("spMine").checked&&spWith.includes("me")){const share=Math.round(amount/spWith.length*100)/100;
+    const row=await addRow("expenses",expenses,{amount:share,cur:spCur,rate:r,ils:Math.round(share*r*100)/100,cat:"אחר",date:item.date,note:(desc||"הוצאה משותפת")+" (החלק שלי)"});
+    if(row)item.expId=row.id}
+  if(await saveSplit({items:[...split().items,item]},"נשמר 🤝"))closeSheet()});
+$("spEmptyForm").addEventListener("click",async e=>{if(e.target.id!=="spEmptyAdd")return;const n=$("spEmptyName").value.trim();if(!n){$("spEmptyName").focus();return}
+  if(await saveSplit({people:[...split().people,{id:uid(),name:n}]},`${n} נוסף/ה`)){$("spEmptyName").value="";prepSplit()}});
 
 /* ================= auth ================= */
 let mode="in";
