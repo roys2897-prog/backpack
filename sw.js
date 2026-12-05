@@ -1,6 +1,6 @@
 // App-shell cache: the app opens offline; data requests always go to the network.
-const CACHE = "backpack-v23";
-const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "vendor/supabase.js", "manifest.webmanifest",
+const CACHE = "backpack-v24";
+const SHELL = ["./", "index.html", "styles.css?v=23", "app.js?v=23", "config.js", "vendor/supabase.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
@@ -13,7 +13,8 @@ self.addEventListener("fetch", e => {
   const isFont = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
   if (!sameOrigin && !isFont) return; // Supabase API + signed file URLs: never cached
   // network-first so updates arrive; cache fallback when offline
-  e.respondWith(fetch(req).then(res => {
+  // same-origin files: always ask the server (skips the 10-minute browser cache) so updates arrive at once
+  e.respondWith(fetch(sameOrigin && req.mode !== "navigate" ? new Request(req, { cache: "no-cache" }) : req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req).then(r => r || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
