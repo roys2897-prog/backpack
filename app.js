@@ -681,7 +681,7 @@ $("logoutBtn").addEventListener("click",async()=>{const b=$("logoutBtn");
   try{localStorage.removeItem(cacheKey())}catch(_){}await offClear();await sb.auth.signOut();location.hash=""});
 
 /* ================= SHEETS ================= */
-const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"נתחיל מהטיול",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן",visa:"ספירת ימי ויזה",split:"הוצאה משותפת"};
+const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"נתחיל מהטיול",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן",visa:"ספירת ימי ויזה",split:"הוצאה משותפת",stats:"סטטיסטיקת האתר"};
 const EDIT_TITLES={booking:"עריכת הזמנה",expense:"עריכת הוצאה",income:"עריכת הכנסה",fund:"עריכת סכום",entry:"עריכת דף",place:"עריכת יעד",task:"עריכת משימה",doc:"עריכת מסמך"};
 const SUBMIT={booking:["bkBtn","שמירת ההזמנה"],expense:["eBtn","שמירת הוצאה"],income:["iBtn","שמירת הכנסה"],fund:["fBtn","הוספה לקופה"],entry:["jBtn","שמירה ביומן"],place:["plBtn","הוספה למסלול"],task:["tBtn","הוספה לתרמיל"],doc:["dBtn","שמירה בתיק"]};
 let sheetKind=null,lastFocus=null,editing=null;
@@ -690,7 +690,7 @@ function openSheet(kind,item){
   document.querySelectorAll("[data-sheet]").forEach(b=>b.hidden=b.dataset.sheet!==kind);
   $("sheetTitle").textContent=editing?EDIT_TITLES[kind]:SHEET_TITLES[kind];
   if(SUBMIT[kind])$(SUBMIT[kind][0]).textContent=editing?"שמירת השינויים":SUBMIT[kind][1];
-  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases,visa:prepVisa,split:prepSplit}[kind]||(()=>{}))();
+  ({expense:prepExpense,income:prepIncome,fund:prepFund,entry:prepEntry,place:prepPlace,convert:prepConvert,tpl:prepTpl,task:prepTask,doc:prepDoc,welcome:prepWelcome,country:prepCountry,sos:prepSos,booking:prepBooking,phrases:prepPhrases,visa:prepVisa,split:prepSplit,stats:prepStats}[kind]||(()=>{}))();
   $("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;
   const f={split:"spDesc",booking:"bTitle",expense:"eAmt",income:"iAmt",fund:"fAmt",entry:"jText",place:"plName",convert:"cAmt",task:"taskText",doc:"dTitle"}[kind];
   setTimeout(()=>{if(f&&kind!=="doc"&&!editing)$(f).focus({preventScroll:true});else $("sheetClose").focus({preventScroll:true})},kind==="pick"?0:260);
@@ -1606,12 +1606,39 @@ function showApp(){
 async function checkAdmin(){const k="bp:admin:"+user.id;try{$("statsLink").hidden=localStorage.getItem(k)!=="1"}catch(e){}
   try{const n=localStorage.getItem(k+":n");if(n)showUsers(JSON.parse(n))}catch(e){}
   try{const {data,error}=await sb.rpc("is_app_admin");if(error)return;$("statsLink").hidden=!data;try{localStorage.setItem(k,data?"1":"0")}catch(e){}
-    if(data){loadAdminUsers();const r=await sb.rpc("app_stats");if(!r.error&&r.data){const v={u:r.data.users,w:r.data.new7};showUsers(v);try{localStorage.setItem(k+":n",JSON.stringify(v))}catch(e){}}}}catch(e){}}
-async function loadAdminUsers(){try{const {data,error}=await sb.rpc("app_users");if(error||!Array.isArray(data))return;
-  const ago=v=>{if(!v)return"";const d=Math.floor((Date.now()-new Date(v))/864e5);return d<1?"היום":d===1?"אתמול":`לפני ${d} ימים`};
-  const box=$("adminUsers"),top=data.slice(0,8);box.hidden=!top.length;
-  box.replaceChildren(...top.map(u=>el("div",{class:"adm-u"},el("div",{},el("b",{text:u.name||"בלי שם"}),el("small",{dir:"ltr",text:u.email||""})),el("small",{text:"הצטרף "+ago(u.joined)}))),
-    ...(data.length>top.length?[el("a",{class:"adm-more",href:"stats.html",text:`לכל ${fmt(data.length)} המשתמשים ←`})]:[]))}catch(e){}}
+    if(data){const r=await sb.rpc("app_stats");if(!r.error&&r.data){const v={u:r.data.users,w:r.data.new7};showUsers(v);try{localStorage.setItem(k+":n",JSON.stringify(v))}catch(e){}}}}catch(e){}}
+/* owner-only site stats sheet: numbers + who signed up (same idea as the profile stats in Poker House) */
+const ST={tab:"nums",d:null,u:null,q:""};
+$("statsLink").addEventListener("click",()=>openSheet("stats"));
+$("stSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ST.tab=b.dataset.t;renderStats()});
+async function prepStats(){ST.q="";renderStats();
+  const [a,b]=await Promise.all([sb.rpc("app_stats"),sb.rpc("app_users")]);
+  if(!a.error)ST.d=a.data;if(!b.error&&Array.isArray(b.data))ST.u=b.data;
+  if(a.error&&b.error){$("stBody").replaceChildren(el("p",{class:"st-empty",text:navigator.onLine?"לא הצלחנו לטעון. נסו שוב בעוד רגע.":"אין חיבור לאינטרנט."}));return}
+  renderStats()}
+function renderStats(){
+  const U=ST.u||[],d=ST.d;
+  document.querySelectorAll("#stSeg button").forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.t===ST.tab));if(b.dataset.t==="users")b.textContent="משתמשים"+(U.length?` (${U.length})`:"")});
+  const body=$("stBody");
+  if(ST.tab==="users"){
+    if(!ST.u){body.replaceChildren(el("p",{class:"st-empty",text:"טוען…"}));return}
+    if(!U.length){body.replaceChildren(el("p",{class:"st-empty",text:"עוד אין משתמשים."}));return}
+    const day=v=>v?new Date(v).toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"2-digit"}):"—";
+    const ini=n=>(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+    const search=el("input",{class:"st-search",type:"search",placeholder:"חיפוש לפי שם או מייל",autocomplete:"off",value:ST.q});
+    const list=el("div",{class:"st-users"},...U.map(u=>el("div",{class:"st-u","data-q":((u.name||"")+" "+(u.email||"")).toLowerCase()},
+      el("div",{class:"st-who"},el("span",{class:"st-av",text:ini(u.name||u.email)}),el("div",{},el("b",{text:u.name||"בלי שם"}),el("small",{dir:"ltr",text:u.email||""}))),
+      el("div",{class:"st-meta"},el("span",{text:"נרשם "+day(u.joined)}),el("span",{text:"נכנס "+day(u.lastSeen)}),
+        !u.confirmed?el("em",{class:"no",text:"לא אישר מייל"}):u.trip?el("em",{text:"הגדיר טיול"}):el("em",{class:"no",text:"בלי טיול"})))));
+    const filter=()=>{const v=search.value.trim().toLowerCase();ST.q=search.value;list.querySelectorAll(".st-u").forEach(r=>r.hidden=!!v&&!r.dataset.q.includes(v))};
+    search.addEventListener("input",filter);body.replaceChildren(search,list);filter();return}
+  if(!d){body.replaceChildren(el("p",{class:"st-empty",text:"טוען…"}));return}
+  const pct=(a,b)=>b?Math.round((a||0)/b*100)+"%":"";
+  const tiles=[["משתמשים",d.users,d.new7?`+${fmt(d.new7)} השבוע`:""],["פעילים השבוע",d.active7,pct(d.active7,d.users)?pct(d.active7,d.users)+" מהמשתמשים":""],["פעילים החודש",d.active30,""],
+    ["הגדירו טיול",d.withTrip,pct(d.withTrip,d.users)],["הוצאות",d.expenses,"נרשמו"],["מסמכים",d.docs,"בתיקים"],["דפי יומן",d.journal,""],["קישור למשפחה",d.shares,"שיתפו"],["התראות",d.push,"הפעילו"]];
+  body.replaceChildren(el("p",{class:"st-note",text:"פעילים = הוסיפו או שינו משהו. לא רואים מה מישהו שמר."}),
+    el("div",{class:"st-grid"},...tiles.map(([l,v,sub])=>el("div",{class:"st-tile"},el("span",{text:l}),el("b",{text:fmt(v||0)}),sub?el("small",{text:sub}):null))),
+    el("a",{class:"st-more",href:"stats.html",text:"גרף הרשמות ופירוט נוסף ←"}))}
 function showUsers(v){$("statsUsers").textContent=fmt(v.u||0);$("statsSub").textContent=v.w?`+${fmt(v.w)} השבוע · רק לך`:"גלוי רק לך"}
 
 /* ================= boot ================= */

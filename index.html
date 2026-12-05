@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Secular+One&family=Assistant:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=25">
 <script>(function(){try{var m=localStorage.getItem("bp:theme")||"night",h=new Date().getHours();if(m==="dark"||(m==="night"&&(h>=19||h<6)))document.documentElement.dataset.theme="dark";else if(m==="light")document.documentElement.dataset.theme="light"}catch(e){}})()</script>
 </head>
 <body>
@@ -250,8 +250,7 @@
     <h3 class="set-h">חשבון</h3>
     <div class="set-group">
       <div class="set-row"><span>מחובר כ</span><b id="whoami" class="who"></b></div>
-      <a class="set-row as-btn" href="stats.html" id="statsLink" hidden><span>משתמשים באפליקציה <small class="sub" id="statsSub">גלוי רק לך</small></span><b><span id="statsUsers"></span> ←</b></a>
-      <div id="adminUsers" class="adm-users" hidden></div>
+      <button class="set-row as-btn" type="button" id="statsLink" hidden><span>סטטיסטיקת האתר <small class="sub" id="statsSub">גלוי רק לך</small></span><b><span id="statsUsers"></span> ←</b></button>
       <button class="set-row as-btn" type="button" id="exportBtn"><span>גיבוי כל הנתונים לקובץ</span><b>↓</b></button>
       <button class="set-row as-btn danger" type="button" id="logoutBtn"><span>התנתקות</span><b>←</b></button>
       <button class="set-row as-btn danger" type="button" id="delAccBtn"><span>מחיקת החשבון וכל הנתונים</span><b>✕</b></button>
@@ -283,6 +282,12 @@
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grip" aria-hidden="true"></div>
   <div class="sheet-h"><h2 id="sheetTitle">הוספה</h2><button class="icon-btn" type="button" id="sheetClose" aria-label="סגירה"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+
+  <!-- site stats (owner only) -->
+  <div class="sheet-body" data-sheet="stats">
+    <div class="seg" id="stSeg" role="tablist"><button type="button" data-t="nums" aria-pressed="true">מספרים</button><button type="button" data-t="users" aria-pressed="false">משתמשים</button></div>
+    <div id="stBody"><p class="st-empty">טוען…</p></div>
+  </div>
 
   <!-- welcome (first time) -->
   <form class="sheet-body" data-sheet="welcome" id="welForm" novalidate>
@@ -515,6 +520,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
