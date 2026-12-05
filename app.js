@@ -539,16 +539,57 @@ function renderFunds(V){
 }
 
 /* ================= DOCS ================= */
+/* offline copies: every document file is also kept on the phone (IndexedDB), so it opens with no signal.
+   Keys are the storage paths, which start with the user's id. Cleared on logout / account deletion. */
+const OFF={db:null,urls:new Map(),busy:false};
+function offDb(){if(!("indexedDB" in window))return Promise.reject(new Error("no idb"));
+  return OFF.db||(OFF.db=new Promise((res,rej)=>{const r=indexedDB.open("bp-offline",1);r.onupgradeneeded=()=>r.result.createObjectStore("files");r.onsuccess=()=>res(r.result);r.onerror=()=>{OFF.db=null;rej(r.error)}}))}
+async function offTx(mode,fn){const db=await offDb();return new Promise((res,rej)=>{const tx=db.transaction("files",mode);const r=fn(tx.objectStore("files"));tx.oncomplete=()=>res(r?.result);tx.onerror=tx.onabort=()=>rej(tx.error)})}
+async function offLoad(){ // make the saved copies openable (after a restart, or with no signal)
+  try{const keys=await offTx("readonly",s=>s.getAllKeys());let n=0;
+    for(const k of keys){if(OFF.urls.has(k)||!docs.some(d=>d.file_path===k))continue;
+      const rec=await offTx("readonly",s=>s.get(k));if(rec?.blob){OFF.urls.set(k,URL.createObjectURL(rec.blob));n++}}
+    if(n)renderDocs()}catch(e){}}
+async function offSync(){ // download any document not yet on the phone; drop copies of deleted ones
+  if(OFF.busy||!navigator.onLine||!user)return;OFF.busy=true;let n=0;
+  try{await offLoad();
+    const want=new Set(docs.map(d=>d.file_path).filter(Boolean));
+    const keys=await offTx("readonly",s=>s.getAllKeys());
+    for(const k of keys)if(k.startsWith(user.id+"/")&&!want.has(k)){await offTx("readwrite",s=>s.delete(k));const u=OFF.urls.get(k);if(u){URL.revokeObjectURL(u);OFF.urls.delete(k)}}
+    for(const d of docs){const p=d.file_path,u=p&&signed.get(p)?.url;if(!u||OFF.urls.has(p))continue;
+      try{const r=await fetch(u);if(!r.ok)continue;const blob=await r.blob();if(blob.size>25e6)continue;
+        await offTx("readwrite",s=>s.put({blob,type:d.content_type||blob.type,at:Date.now()},p));OFF.urls.set(p,URL.createObjectURL(blob));n++}catch(e){}}
+    if(n){try{navigator.storage?.persist?.()}catch(e){}renderDocs()}
+  }catch(e){}finally{OFF.busy=false}}
+async function offDel(p){if(!p)return;const u=OFF.urls.get(p);if(u){URL.revokeObjectURL(u);OFF.urls.delete(p)}try{await offTx("readwrite",s=>s.delete(p))}catch(e){}}
+async function offClear(){OFF.urls.forEach(u=>URL.revokeObjectURL(u));OFF.urls.clear();
+  try{const db=await OFF.db;db?.close()}catch(e){}OFF.db=null;try{indexedDB.deleteDatabase("bp-offline")}catch(e){}}
+/* in-app viewer for the saved copy (works with no signal) */
+function openDoc(d){
+  const local=OFF.urls.get(d.file_path),remote=signed.get(d.file_path)?.url;
+  const isImg=(d.content_type||"").startsWith("image/");
+  if(!local){if(remote)window.open(remote,"_blank","noopener");else toast("המסמך יהיה זמין כשתתחברו לאינטרנט");return}
+  if(!isImg&&remote&&navigator.onLine){window.open(remote,"_blank","noopener");return}
+  const close=()=>{v.remove();removeEventListener("keydown",esc)};const esc=e=>{if(e.key==="Escape")close()};
+  const share=async()=>{try{const rec=await offTx("readonly",s=>s.get(d.file_path));const ext=isImg?(rec.type.split("/")[1]||"jpg"):"pdf";
+    const f=new File([rec.blob],(d.title||"document").replace(/[\\/:*?"<>|]/g,"")+"."+ext,{type:rec.type});
+    if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],title:d.title});else{const a=el("a",{href:local,download:f.name});document.body.append(a);a.click();a.remove()}}catch(e){}};
+  const v=el("div",{class:"dv",role:"dialog","aria-modal":"true","aria-label":d.title},
+    el("div",{class:"dv-bar"},el("b",{text:d.title}),
+      el("button",{class:"btn sm ghost-b",type:"button",onclick:share},"שמירה או שליחה"),
+      el("button",{class:"dv-x",type:"button","aria-label":"סגירה",onclick:close},"✕")),
+    el("div",{class:"dv-body"},isImg?el("img",{src:local,alt:d.title}):el("iframe",{src:local,title:d.title})));
+  document.body.append(v);addEventListener("keydown",esc);v.querySelector(".dv-x").focus()}
 async function refreshSigned(){
   if(!sb||!navigator.onLine)return;const now=Date.now();
   const need=[...docs.map(d=>d.file_path),...journal().flatMap(photosOf)].filter(p=>p&&!(signed.get(p)?.exp>now+60e3));
-  if(!need.length)return;
+  if(!need.length){offSync();return}
   const {data,error}=await sb.storage.from("docs").createSignedUrls(need,3600);
   if(error){console.error(error);return}
   data.forEach(x=>{if(x.signedUrl&&x.path)signed.set(x.path,{url:x.signedUrl,exp:now+3600e3})});
-  renderDocs();renderJournal();renderHome();
+  renderDocs();renderJournal();renderHome();offSync();
 }
-async function deleteDoc(d){if(await removeRow("documents",docs,d,"המסמך נמחק")&&d.file_path){sb.storage.from("docs").remove([d.file_path]);signed.delete(d.file_path)}}
+async function deleteDoc(d){if(await removeRow("documents",docs,d,"המסמך נמחק")&&d.file_path){sb.storage.from("docs").remove([d.file_path]);signed.delete(d.file_path);offDel(d.file_path)}}
 function renderDocs(){
   const warn=docs.filter(d=>{const s=docState(d);return s&&s.cls!=="good"}).length;
   $("docsSub").textContent=docs.length?(warn?`${cnt(docs.length,"מסמך אחד","מסמכים")}, ${warn===1?"אחד דורש טיפול":warn+" דורשים טיפול"}`:`${cnt(docs.length,"מסמך אחד","מסמכים")}, הכל תקין`):"כל מה שצריך להציג בגבול, במקום אחד";
@@ -559,15 +600,17 @@ function renderDocs(){
   const list=docs.filter(d=>docFilter==="הכל"||d.type===docFilter).sort((a,b)=>DOC_TYPES.indexOf(a.type)-DOC_TYPES.indexOf(b.type)||(b.created_at||"").localeCompare(a.created_at||""));
   $("docGrid").replaceChildren(...list.map(d=>{
     const [ic,cv]=DOCT[d.type]||DOCT["אחר"];
-    const src=d.file_path?signed.get(d.file_path)?.url||"":"";
+    const local=d.file_path?OFF.urls.get(d.file_path)||"":"";
+    const src=d.file_path?local||signed.get(d.file_path)?.url||"":"";
     const isImg=(d.content_type||"").startsWith("image/");
-    const pv=el(src?"a":"div",{class:"doc-pv",href:src||null,target:src?"_blank":null,rel:src?"noopener":null,"aria-label":src?"פתיחת "+d.title:null},
+    const pv=el(src?"button":"div",{class:"doc-pv",type:src?"button":null,onclick:src?()=>openDoc(d):null,"aria-label":src?"פתיחת "+d.title:null},
       isImg&&src?el("img",{src,alt:d.title,loading:"lazy"}):d.content_type==="application/pdf"?el("span",{class:"ft",text:"PDF"}):ico(ic));
     const img=pv.querySelector("img");if(img)img.addEventListener("error",()=>img.replaceWith(ico(ic)),{once:true});
     const st=docState(d);
     return el("div",{class:"doc",style:{"--c":cssVar(cv)}},pv,st?el("span",{class:"stamp "+st.cls,text:st.text}):null,
-      el("div",{class:"doc-b"},el("span",{class:"doc-type",text:d.type}),el("b",{text:d.title}),d.note?el("small",{text:d.note}):null,d.expires?el("small",{text:"בתוקף עד "+hDate(d.expires,{day:"numeric",month:"short",year:"numeric"})}):null),
-      el("div",{class:"doc-f"},src?el("a",{href:src,target:"_blank",rel:"noopener",text:"פתיחה ←"}):el("small",{class:"eyebrow",text:d.file_path?"טוען…":"בלי קובץ"}),acts(edBtn("עריכת "+d.title,()=>openSheet("doc",d)),delBtn("מחיקת "+d.title,()=>deleteDoc(d)))))}));
+      el("div",{class:"doc-b"},el("span",{class:"doc-type",text:d.type}),el("b",{text:d.title}),d.note?el("small",{text:d.note}):null,d.expires?el("small",{text:"בתוקף עד "+hDate(d.expires,{day:"numeric",month:"short",year:"numeric"})}):null,
+        local?el("small",{class:"off-ok",text:"✓ שמור בטלפון, נפתח גם בלי קליטה"}):null),
+      el("div",{class:"doc-f"},src?el("button",{class:"doc-open",type:"button",onclick:()=>openDoc(d),text:"פתיחה ←"}):el("small",{class:"eyebrow",text:!d.file_path?"בלי קובץ":navigator.onLine?"טוען…":"ייפתח כשיהיה אינטרנט"}),acts(edBtn("עריכת "+d.title,()=>openSheet("doc",d)),delBtn("מחיקת "+d.title,()=>deleteDoc(d)))))}));
 }
 
 /* ================= SETTINGS ================= */
@@ -635,7 +678,7 @@ $("exportBtn").addEventListener("click",()=>{
   const a=el("a",{href:URL.createObjectURL(blob),download:`backpack-${today()}.json`});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("קובץ הגיבוי ירד")});
 $("logoutBtn").addEventListener("click",async()=>{const b=$("logoutBtn");
   if(!b.classList.contains("armed")){b.classList.add("armed");b.querySelector("span").textContent="ללחוץ שוב כדי להתנתק";setTimeout(()=>{b.classList.remove("armed");b.querySelector("span").textContent="התנתקות"},3000);return}
-  try{localStorage.removeItem(cacheKey())}catch(_){}await sb.auth.signOut();location.hash=""});
+  try{localStorage.removeItem(cacheKey())}catch(_){}await offClear();await sb.auth.signOut();location.hash=""});
 
 /* ================= SHEETS ================= */
 const SHEET_TITLES={pick:"מה להוסיף?",expense:"הוצאה חדשה",income:"הכנסה חדשה",fund:"כסף שכבר יש לי",entry:"דף ביומן",place:"יעד במסלול",convert:"ממיר מהיר",tpl:"רשימות מוכנות",task:"משימה לתרמיל",doc:"מסמך חדש",welcome:"נתחיל מהטיול",country:"מידע על היעד",sos:"כרטיס חירום 🆘",booking:"הזמנה חדשה",phrases:"מילון קטן",visa:"ספירת ימי ויזה",split:"הוצאה משותפת"};
@@ -868,7 +911,7 @@ $("docForm").addEventListener("submit",async e=>{e.preventDefault();
     if(ed){const upd={title,type:dType,expires:$("dExp").value||null,note:$("dNote").value.trim()};
       if(path)Object.assign(upd,{file_path:path,content_type:type,size:file.size,file_name:file.name});
       const row=await run(sb.from("documents").update(upd).eq("id",ed.id).select().single(),"המסמך עודכן");
-      if(row){swapRow(docs,ed,row);if(path&&ed.file_path){sb.storage.from("docs").remove([ed.file_path]);signed.delete(ed.file_path)}changed();closeSheet();refreshSigned()}
+      if(row){swapRow(docs,ed,row);if(path&&ed.file_path){sb.storage.from("docs").remove([ed.file_path]);signed.delete(ed.file_path);offDel(ed.file_path)}changed();closeSheet();refreshSigned()}
       else if(path)sb.storage.from("docs").remove([path]);
       return}
     const row=await run(sb.from("documents").insert({title,type:dType,expires:$("dExp").value||null,note:$("dNote").value.trim(),
@@ -1123,7 +1166,7 @@ $("delAccBtn").addEventListener("click",async()=>{
       const {error:e2}=await st.remove(data.map(f=>`${user.id}/${f.name}`));if(e2)throw e2;if(data.length<100)break}
     try{const sub=await pushSub();if(sub)await sub.unsubscribe()}catch(e){}
     const {error}=await sb.rpc("delete_my_account");if(error)throw error;
-    const id=user.id;try{Object.keys(localStorage).filter(k=>k.includes(id)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    await offClear();const id=user.id;try{Object.keys(localStorage).filter(k=>k.includes(id)).forEach(k=>localStorage.removeItem(k))}catch(e){}
     status("");location.hash="";await sb.auth.signOut().catch(()=>{});
     toast("החשבון וכל הנתונים נמחקו");
   }catch(e){console.error(e);status("");toast("המחיקה לא הושלמה. נסו שוב בעוד רגע")}
@@ -1557,7 +1600,7 @@ function showApp(){
   $("auth").hidden=true;$("app").hidden=false;
   if(booted===user.id)return;booted=user.id;
   S={...DEFAULT_SETTINGS};tasks=[];expenses=[];income=[];docs=[];trips=[];loaded=false;$("barcode").replaceChildren();
-  loadCache();renderAll();route();loadAll();fetchLive();checkAdmin();
+  loadCache();renderAll();route();offLoad();loadAll();fetchLive();checkAdmin();
 }
 // owner-only link to the usage numbers (the server decides; this only shows or hides the link)
 async function checkAdmin(){const k="bp:admin:"+user.id;try{$("statsLink").hidden=localStorage.getItem(k)!=="1"}catch(e){}
