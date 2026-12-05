@@ -114,6 +114,8 @@ const rate = c => +(LIVE.r?.[c]??S.rates?.[c]??DEFAULT_RATES[c]??0);
 const funds = () => Array.isArray(S.funds)?S.funds:[];
 const journal = () => Array.isArray(S.journal)?S.journal:[];
 const places = () => Array.isArray(S.places)?S.places:[];
+// "דף אחד" / "3 דפים" instead of "1 דפים"
+const cnt=(n,one,many)=>n===1?one:`${fmt(n)} ${many}`;
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fundIls = f => (+f.amount||0)*rate(f.cur||"ILS");
 async function fetchLive(){
@@ -264,7 +266,7 @@ function renderHome(){
   const hs=$("helloSub");hs.hidden=phase!=="trip";
   if(phase==="trip"){const n=dayDiff(S.start,T.t)+1;hs.textContent=T.tripDays?`יום ${n} מתוך ${T.tripDays}`:`יום ${n} בטיול`}
   const ps=places(),vis=ps.filter(p=>p.visited).length;
-  $("pProg").textContent=ps.length?(vis?`${vis} מתוך ${ps.length} יעדים`:`${ps.length} יעדים במסלול`):"";
+  $("pProg").textContent=ps.length?(vis?`${vis} מתוך ${ps.length} יעדים`:`${cnt(ps.length,"יעד אחד","יעדים")} במסלול`):"";
   $("prepMapCard").hidden=phase!=="before";
 
   const tc=$("todayCard");tc.hidden=!(T.inTrip&&T.allowToday);
@@ -283,7 +285,7 @@ function renderHome(){
   const stops=[
     {c:"--lagoon",p:V.g?clamp(V.saved/V.g):0,icon:"coin",t:"קופת הטיול",s:V.g?`${ils(V.saved)} מתוך ${ils(V.g)}`:"הגדירו יעד חיסכון",v:V.g?Math.round(clamp(V.saved/V.g)*100)+"%":"",href:"#earn"},
     {c:"--mango",p:pp,icon:"pack",t:"התרמיל",s:tasks.length?(done===tasks.length?"הכל ארוז":(tasks.length-done===1?"נשאר דבר אחד לסדר":`עוד ${tasks.length-done} דברים לסדר`)):"אין משימות",v:Math.round(pp*100)+"%",href:"#prep"},
-    {c:"--indigo",p:docP,icon:"passport",t:"תיק המסמכים",s:docs.length?(warnDocs.length?`${warnDocs.length} דורשים טיפול`:`${docs.length} מסמכים, הכל תקין`):"עוד לא הועלו מסמכים",v:docs.length?String(docs.length):"",href:"#docs"},
+    {c:"--indigo",p:docP,icon:"passport",t:"תיק המסמכים",s:docs.length?(warnDocs.length?`${warnDocs.length} דורשים טיפול`:`${cnt(docs.length,"מסמך אחד","מסמכים")}, הכל תקין`):"עוד לא הועלו מסמכים",v:docs.length?String(docs.length):"",href:"#docs"},
     {c:"--coral",p:takeoffP,icon:"takeoff",t:"המראה",s:S.start?hDate(S.start,{weekday:"long",day:"numeric",month:"long"}):"עוד לא נקבע תאריך",v:S.start&&T.t<S.start?`${dayDiff(T.t,S.start)} ימים`:"",href:S.start?"#home":"#settings"}];
   renderMap([{c:"--jungle",p:1,icon:"check",t:"יוצאים לדרך",s:"ההחלטה התקבלה",v:"",href:"#settings"},stops[1],stops[2],stops[0],stops[3]]);
 
@@ -373,7 +375,7 @@ function renderHomeJournal(){
 }
 function renderJournal(){
   const ps=places(),vis=ps.filter(p=>p.visited).length;
-  $("journalSub").textContent=`${journal().length} דפים · ביקרתם ב-${vis} מתוך ${ps.length} יעדים`;
+  $("journalSub").textContent=`${cnt(journal().length,"דף אחד","דפים")}${ps.length?`, ביקרתם ב-${vis} מתוך ${ps.length} יעדים`:""}`;
   $("placeList").replaceChildren(...(ps.length?ps.map((p,k)=>el("div",{class:"place"+(p.visited?" done":"")},
       el("button",{class:"place-stamp",type:"button","aria-label":p.visited?`${p.name}: ביקרתי. לחיצה לביטול`:`${p.name}: לסמן שביקרתי`,
         style:{"--r":((k*37)%15-7)+"deg"},onclick:()=>togglePlace(p)},p.visited?ico("check"):String(k+1)),
@@ -430,7 +432,7 @@ function renderMap(st){
 function renderPrep(){
   const done=tasks.filter(t=>t.done).length,p=tasks.length?done/tasks.length:0;
   $("packPct").textContent=Math.round(p*100)+"%";
-  $("packSub").textContent=!tasks.length?"התרמיל ריק":done===tasks.length?"הכל ארוז. אפשר לטוס!":`${done} מתוך ${tasks.length} דברים מוכנים`;
+  $("packSub").textContent=!tasks.length?"התרמיל ריק":done===tasks.length?"הכל ארוז. אפשר לטוס!":(tasks.length===1?(done?"הכל מוכן":"דבר אחד לסדר"):`${done} מתוך ${tasks.length} מוכנים`);
   const h=108*p;$("bagFill").setAttribute("y",String(134-h));$("bagFill").setAttribute("height",String(h));
   $("bagWave").style.transform=`translateY(${-h}px)`;$("bagWave").style.opacity=p>0&&p<1?"1":"0";
   const open=tasks.length-done;
@@ -480,7 +482,7 @@ function renderSpend(){
     gc.replaceChildren(gauge(T.spent/T.budget,T.spent>T.budget?"var(--bad)":null),el("div",{class:"gauge-num",text:ils(T.left)}),el("div",{class:"gauge-lbl",text:"נשאר מהתקציב"}),
       el("div",{class:"gauge-sub",text:T.plannedDaily?`תקציב יומי מתוכנן: ${ils(T.plannedDaily)} ≈ ${fmt(T.plannedDaily/rate(S.defaultCur))} ${S.defaultCur}`:S.oneWay?"בטיול בכיוון אחד: קבעו תקציב ליום בהגדרות":"הגדירו תאריכים כדי לראות תקציב יומי"}))}
   else gc.replaceChildren(gauge(0),el("div",{class:"gauge-num",text:ils(T.spent)}),el("div",{class:"gauge-lbl",text:"הוצאתם עד עכשיו"}),el("a",{class:"link",href:"#settings",text:"הגדירו תקציב כדי לדעת כמה מותר ביום ←"}));
-  $("spendStats").replaceChildren(stat("סה״כ הוצאות",ils(T.spent),`${expenses.length} קבלות`),stat("נשאר",T.budget?ils(T.left):"—",T.budget?`מתוך ${ils(T.budget)}`:""),stat("ממוצע ליום",T.avg?ils(T.avg):"—",T.avg?"בלי טיסות":"מתחיל ביציאה"));
+  $("spendStats").replaceChildren(stat("סה״כ הוצאות",ils(T.spent),cnt(expenses.length,"קבלה אחת","קבלות")),stat("נשאר",T.budget?ils(T.left):"—",T.budget?`מתוך ${ils(T.budget)}`:""),stat("ממוצע ליום",T.avg?ils(T.avg):"—",T.avg?"בלי טיסות":"מתחיל ביציאה"));
   const by={};expenses.forEach(x=>by[x.cat||"אחר"]=(by[x.cat||"אחר"]||0)+(+x.ils||0));
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   const col=c=>cssVar((EXP[c]||EXP["אחר"])[1]);
@@ -549,7 +551,7 @@ async function refreshSigned(){
 async function deleteDoc(d){if(await removeRow("documents",docs,d,"המסמך נמחק")&&d.file_path){sb.storage.from("docs").remove([d.file_path]);signed.delete(d.file_path)}}
 function renderDocs(){
   const warn=docs.filter(d=>{const s=docState(d);return s&&s.cls!=="good"}).length;
-  $("docsSub").textContent=docs.length?(warn?`${docs.length} מסמכים · ${warn} דורשים טיפול`:`${docs.length} מסמכים, הכל תקין`):"כל מה שצריך להציג בגבול, במקום אחד";
+  $("docsSub").textContent=docs.length?(warn?`${cnt(docs.length,"מסמך אחד","מסמכים")}, ${warn===1?"אחד דורש טיפול":warn+" דורשים טיפול"}`:`${cnt(docs.length,"מסמך אחד","מסמכים")}, הכל תקין`):"כל מה שצריך להציג בגבול, במקום אחד";
   const types=DOC_TYPES.filter(t=>docs.some(d=>d.type===t));
   $("docFilter").hidden=types.length<2;
   $("docFilter").replaceChildren(...["הכל",...types].map(c=>el("button",{class:"chip",type:"button","aria-pressed":String(docFilter===c),onclick:()=>{docFilter=c;renderDocs()}},c!=="הכל"?ico(DOCT[c][0]):null,c)));
@@ -828,7 +830,7 @@ function prepTpl(){const have=new Set(tasks.map(t=>t.text));
       el("span",{class:"tpl-t"},el("b",{text:name}),el("small",{text:add?`${add} פריטים חדשים לתרמיל`:"כבר בתרמיל ✓"})))}))}
 async function addTemplate(name){const have=new Set(tasks.map(t=>t.text)),now=Date.now();
   const rows=TEMPLATES[name][1].filter(([,t])=>!have.has(t)).map(([cat,text],k)=>({cat,text,done:false,sort:now+k}));if(!rows.length)return;
-  const data=await run(sb.from("tasks").insert(rows).select(),`${rows.length} דברים נוספו לתרמיל`);
+  const data=await run(sb.from("tasks").insert(rows).select(),`${cnt(rows.length,"דבר אחד נוסף","דברים נוספו")} לתרמיל`);
   if(data){tasks.push(...data);rows.forEach(r=>openPockets.add(r.cat));changed();closeSheet();go("prep")}}
 
 // task
@@ -1031,7 +1033,7 @@ function renderTrips(){
   const cur=el("div",{class:"set-row trip-row"},el("span",{},el("b",{text:"עכשיו: "+(S.route||"הטיול הנוכחי")}),el("small",{class:"sub",text:tripRange(S)||"עוד בלי תאריכים"})),
     el("button",{class:"btn sm ghost-b",type:"button",text:"📖 ספר",onclick:()=>openBook({title:S.route||"הטיול שלי",settings:S,expenses})}));
   $("tripList").replaceChildren(cur,...trips.map(t=>{const s=t.data?.settings||{};
-    return el("div",{class:"set-row trip-row"},el("span",{},el("b",{text:t.title||"טיול"}),el("small",{class:"sub",text:[tripRange(s),(n=>n===1?"דף אחד":`${n} דפים`)((s.journal||[]).length)].filter(Boolean).join(" · ")})),
+    return el("div",{class:"set-row trip-row"},el("span",{},el("b",{text:t.title||"טיול"}),el("small",{class:"sub",text:[tripRange(s),(n=>n===1?"דף אחד":cnt(n,"דף אחד","דפים"))((s.journal||[]).length)].filter(Boolean).join(" · ")})),
       acts(el("button",{class:"btn sm ghost-b",type:"button",text:"📖 ספר",onclick:()=>openBook({title:t.title,settings:s,expenses:t.data?.expenses||[]})}),
         delBtn("מחיקת "+(t.title||"הטיול"),()=>deleteTrip(t))))}));
 }
@@ -1286,7 +1288,7 @@ $("scanFile").addEventListener("change",async()=>{const f=$("scanFile").files[0]
     if(n){$("eAmt").value=String(n);eConv();toast("מצאנו סכום. כדאי לבדוק שהוא נכון")}
     else toast("לא מצאנו סכום. נסו צילום ישר וקרוב, או הקלידו")}
   catch(e){console.error(e);toast("הסריקה לא הצליחה. אפשר להקליד את הסכום")}
-  finally{b.disabled=false;b.textContent="📷 סריקת קבלה"}});
+  finally{b.disabled=false;b.textContent="סריקת קבלה"}});
 
 /* ================= THEME: dark at night (19:00–06:00), by phone, or fixed ================= */
 const themeMode=()=>{try{return localStorage.getItem("bp:theme")||"night"}catch(e){return"night"}};
