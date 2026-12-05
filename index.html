@@ -53,11 +53,12 @@
   <main>
   <!-- HOME -->
   <section class="view" id="v-home">
-    <p class="hello" id="hello">שלום</p>
+    <div class="hello-row"><p class="hello" id="hello">שלום</p><span class="hello-sub" id="helloSub" hidden></span></div>
     <p class="home-clock" id="homeClock" hidden></p>
     <article class="pass" id="pass">
       <div class="pass-top">
         <div class="pass-route" id="pRoute" dir="ltr">TLV → ✈</div>
+        <div class="pass-prog" id="pProg"></div>
         <div class="pass-grid">
           <div><span>יציאה</span><b id="pStart">—</b></div>
           <div><span>חזרה</span><b id="pEnd">—</b></div>
@@ -70,28 +71,29 @@
       </div>
     </article>
 
-    <article class="card tape lagoon" id="todayCard" hidden></article>
-    <article class="card tape" id="wxCard" hidden></article>
-    <article class="card tape coral" id="visaCard" hidden></article>
-    <article class="card tape lagoon" id="weekCard" hidden></article>
-    <article class="card tape indigo">
-      <div class="card-hh"><h2 class="card-h">ההזמנות שלי</h2><button class="btn sm ghost-b" type="button" data-add="booking">+ הזמנה</button></div>
+    <article class="card" id="todayCard" hidden></article>
+    <div class="nb" id="homeNext" hidden></div>
+    <details class="nb wx-box" id="wxCard" hidden></details>
+    <article class="card" id="visaCard" hidden></article>
+    <article class="card" id="weekCard" hidden></article>
+    <section class="nb-sec" id="bkSec">
+      <div class="nb-h"><h2>הזמנות</h2><button class="btn sm ghost-b" type="button" data-add="booking">+ הזמנה</button></div>
       <div class="bks" id="bookingList"></div>
-    </article>
+    </section>
 
-    <article class="card tape">
-      <h2 class="card-h">מפת המסע</h2>
+    <article class="card" id="prepMapCard">
+      <h2 class="card-h">לפני שטסים</h2>
       <div class="map" id="route"></div>
     </article>
 
-    <article class="card tape">
+    <article class="card tape" id="homeJournalCard">
       <div class="card-hh"><h2 class="card-h">מהיומן</h2><a class="link" href="#journal">לכל היומן ←</a></div>
       <div id="homeJournal"></div>
       <div class="row-btns"><button class="btn sm mango" type="button" data-add="entry">+ דף ביומן</button><button class="btn sm ghost-b" type="button" data-share><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>שיתוף עם המשפחה</button></div>
     </article>
 
-    <article class="card tape coral" id="alertCard" hidden>
-      <h2 class="card-h">תזכורות</h2>
+    <article class="card" id="alertCard" hidden>
+      <h2 class="card-h">כדאי לטפל</h2>
       <div class="alerts" id="alerts"></div>
     </article>
   </section>
@@ -179,7 +181,7 @@
       <div><h1>יומן המסע</h1><p id="journalSub"></p></div>
       <button class="btn sm mango" type="button" data-add="entry">+ דף</button>
     </div>
-    <article class="card tape lagoon">
+    <article class="card">
       <div class="card-hh"><h2 class="card-h">המסלול שלי</h2><div class="row-btns"><button class="btn sm ghost-b" type="button" id="mapBtn">🗺️ מפה</button><button class="btn sm ghost-b" type="button" data-add="place">+ יעד</button></div></div>
       <div class="places" id="placeList"></div>
     </article>
@@ -226,7 +228,7 @@
       </div>
       <button class="btn big" type="submit">שמירה</button>
     </form>
-    <h3 class="set-h">שערי מטבע <small>₪ ליחידה אחת · מתעדכנים לבד מהאינטרנט</small></h3>
+    <h3 class="set-h">שערי מטבע <small>כמה שקלים ליחידה. מתעדכן לבד</small></h3>
     <div class="set-group" id="rates"></div>
     <button class="btn ghost" id="saveRates" type="button">שמירת שערים</button>
     <h3 class="set-h">התראות לטלפון <small>תזכורת יומית קטנה כשיש משהו חשוב: ביטוח, דרכון, תרמיל, תקציב</small></h3>
@@ -253,7 +255,7 @@
       <button class="set-row as-btn danger" type="button" id="logoutBtn"><span>התנתקות</span><b>←</b></button>
       <button class="set-row as-btn danger" type="button" id="delAccBtn"><span>מחיקת החשבון וכל הנתונים</span><b>✕</b></button>
     </div>
-    <p class="privacy">🔒 <b>פרטיות:</b> כל מה שאת/ה שומר/ת כאן (הוצאות, יומן, מסמכים ותמונות) נשמר בחשבון שלך בלבד, בתיקייה פרטית. אף משתמש אחר לא יכול לראות אותו, ואנחנו לא מוכרים או משתפים מידע. אפשר להוריד גיבוי או למחוק הכל בכל רגע. <a href="privacy.html">מדיניות הפרטיות המלאה</a></p>
+    <p class="privacy">🔒 <b>פרטיות:</b> כל מה ששומרים כאן (הוצאות, יומן, מסמכים ותמונות) נשמר בחשבון שלך בלבד, בתיקייה פרטית. אף משתמש אחר לא יכול לראות אותו, ואנחנו לא מוכרים או משתפים מידע. אפשר להוריד גיבוי או למחוק הכל בכל רגע. <a href="privacy.html">מדיניות הפרטיות המלאה</a></p>
   </section>
   </main>
 
@@ -285,7 +287,7 @@
   <form class="sheet-body" data-sheet="welcome" id="welForm" novalidate>
     <p class="wel-lead">כמה שאלות קצרות, וה־Backpack מותאם לטיול שלך. אפשר לשנות הכל אחר כך בהגדרות.</p>
     <div class="fld"><span>לאן טסים?</span><div class="regions" id="wRegions" role="radiogroup" aria-label="אזור"></div></div>
-    <label class="fld"><span>המסלול <small>(לא חובה)</small></span><input id="wRoute" maxlength="60" dir="ltr" placeholder="TLV → BKK → HAN"></label>
+    <label class="fld"><span>המסלול <small>לא חובה</small></span><input id="wRoute" maxlength="60" dir="ltr" placeholder="TLV → BKK → HAN"></label>
     <div class="two">
       <label class="fld"><span>יציאה</span><input id="wStart" type="date"></label>
       <label class="fld" id="wEndWrap"><span>חזרה</span><input id="wEnd" type="date"></label>
@@ -322,7 +324,7 @@
       <div class="cur-row" id="eCurRow" role="radiogroup" aria-label="מטבע"></div>
       <div class="conv" id="eConv">&nbsp;</div>
     </div>
-    <div class="scan-row"><button class="btn sm ghost-b" type="button" id="scanBtn">📷 סריקת קבלה</button><small>הסכום יתמלא לבד · בפעם הראשונה צריך אינטרנט</small><input id="scanFile" type="file" accept="image/*" capture="environment" hidden></div>
+    <div class="scan-row"><button class="btn sm ghost-b" type="button" id="scanBtn">📷 סריקת קבלה</button><small>הסכום יתמלא לבד</small><input id="scanFile" type="file" accept="image/*" capture="environment" hidden></div>
     <div class="tiles-pick" id="eCats" role="radiogroup" aria-label="קטגוריה"></div>
     <div class="two">
       <label class="fld"><span>תיאור</span><input id="eNote" maxlength="120" placeholder="פאד תאי בשוק הלילה"></label>
@@ -379,7 +381,7 @@
   <form class="sheet-body" data-sheet="split" id="splitForm" novalidate>
     <div id="spEmptyForm"><div id="spEmpty" hidden>
       <p class="muted">קודם מוסיפים עם מי טסים. אפשר להוסיף עוד אנשים אחר כך.</p>
-      <div class="sp-add"><input id="spEmptyName" maxlength="20" placeholder="שם של חבר/ה לטיול" aria-label="שם"><button class="btn sm ghost-b" type="button" id="spEmptyAdd">+ הוספה</button></div>
+      <div class="sp-add"><input id="spEmptyName" maxlength="20" placeholder="שם של מי שטס איתכם" aria-label="שם"><button class="btn sm ghost-b" type="button" id="spEmptyAdd">+ הוספה</button></div>
     </div></div>
     <div class="sp-needs">
       <div class="amount coral">
@@ -389,7 +391,7 @@
       </div>
       <label class="fld"><span>על מה</span><input id="spDesc" maxlength="60" placeholder="הוסטל, מונית, ארוחה"></label>
       <div class="fld"><span>מי שילם</span><div class="chips wrap" id="spBy" role="radiogroup" aria-label="מי שילם"></div></div>
-      <div class="fld"><span>מתחלקים בין <small>(בחלקים שווים)</small></span><div class="chips wrap" id="spWith" aria-label="מתחלקים בין"></div></div>
+      <div class="fld"><span>מתחלקים בין <small>בחלקים שווים</small></span><div class="chips wrap" id="spWith" aria-label="מתחלקים בין"></div></div>
       <label class="chk" id="spMineRow"><input id="spMine" type="checkbox" checked><span>להכניס את החלק שלי גם להוצאות שלי</span></label>
       <button class="btn big coral" type="submit" id="spBtn">שמירה</button>
     </div>
@@ -397,9 +399,9 @@
 
   <!-- place -->
   <form class="sheet-body" data-sheet="place" id="placeForm" novalidate>
-    <label class="fld"><span>שם היעד <small>(התחילו להקליד ונציע מקומות · אפשר גם באנגלית)</small></span><input id="plName" maxlength="60" placeholder="בנגקוק" autocomplete="off" role="combobox" aria-controls="plSugg" aria-autocomplete="list"></label>
+    <label class="fld"><span>שם היעד <small>אפשר גם באנגלית</small></span><input id="plName" maxlength="60" placeholder="בנגקוק" autocomplete="off" role="combobox" aria-controls="plSugg" aria-autocomplete="list"></label>
     <div class="sugg" id="plSugg" role="listbox" aria-label="הצעות" hidden></div>
-    <label class="fld"><span>מדינה <small>(לא חובה · בשביל מידע שימושי ומספרי חירום)</small></span><select id="plCountry"></select></label>
+    <label class="fld"><span>מדינה <small>לא חובה</small></span><select id="plCountry"></select></label>
     <p class="eyebrow" id="plHint">היעדים נכנסים למסלול לפי הסדר שבו מוסיפים אותם. כשתגיעו, לחצו על היעד כדי לקבל חותמת.</p>
     <button class="btn big lagoon" type="submit" id="plBtn">הוספה למסלול</button>
   </form>
@@ -410,10 +412,10 @@
     <label class="fld"><span>מה הוזמן</span><input id="bTitle" maxlength="80" placeholder="טיסה לבנגקוק / הוסטל בהאנוי"></label>
     <div class="two">
       <label class="fld"><span>תאריך</span><input id="bDate" type="date"></label>
-      <label class="fld"><span>שעה <small>(לא חובה)</small></span><input id="bTime" type="time"></label>
+      <label class="fld"><span>שעה <small>לא חובה</small></span><input id="bTime" type="time"></label>
     </div>
-    <label class="fld"><span>מספר הזמנה <small>(לא חובה)</small></span><input id="bRef" maxlength="40" dir="ltr" placeholder="ABC123"></label>
-    <label class="fld"><span>הערה <small>(לא חובה)</small></span><input id="bNote" maxlength="120" placeholder="טרמינל 2 · צ׳ק־אין מ-14:00"></label>
+    <label class="fld"><span>מספר הזמנה <small>לא חובה</small></span><input id="bRef" maxlength="40" dir="ltr" placeholder="ABC123"></label>
+    <label class="fld"><span>הערה <small>לא חובה</small></span><input id="bNote" maxlength="120" placeholder="טרמינל 2 · צ׳ק־אין מ-14:00"></label>
     <p class="eyebrow">יום לפני תקבלו תזכורת (אם ההתראות מופעלות), והיא תופיע גם בבית.</p>
     <button class="btn big indigo" type="submit" id="bkBtn">שמירת ההזמנה</button>
   </form>
@@ -445,9 +447,9 @@
       <h3 class="set-h">איש קשר בבית</h3>
       <div class="two"><label class="fld"><span>שם</span><input id="sosName" maxlength="40" placeholder="אמא"></label><label class="fld"><span>טלפון</span><input id="sosPhone" type="tel" dir="ltr" maxlength="25" placeholder="+972 50 000 0000"></label></div>
       <h3 class="set-h">מידע רפואי</h3>
-      <div class="two"><label class="fld"><span>סוג דם</span><select id="sosBlood"><option value="">לא יודע/ת</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option></select></label><label class="fld"><span>אלרגיות</span><input id="sosAllergy" maxlength="80" placeholder="אין"></label></div>
+      <div class="two"><label class="fld"><span>סוג דם</span><select id="sosBlood"><option value="">לא ידוע</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option></select></label><label class="fld"><span>אלרגיות</span><input id="sosAllergy" maxlength="80" placeholder="אין"></label></div>
       <label class="fld"><span>תרופות קבועות</span><input id="sosMeds" maxlength="120"></label>
-      <label class="fld"><span>שגרירות ישראל ביעד <small>(טלפון או כתובת, לא חובה)</small></span><input id="sosEmb" maxlength="120"></label>
+      <label class="fld"><span>שגרירות ישראל ביעד <small>טלפון או כתובת, לא חובה</small></span><input id="sosEmb" maxlength="120"></label>
       <button class="btn big coral" type="submit">שמירת כרטיס החירום</button>
     </form>
   </div>

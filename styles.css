@@ -778,3 +778,49 @@ body.book-open{overflow:hidden}
 .sp-add input{background:var(--sunk);border:2px solid transparent;border-radius:12px;padding:9px 12px;font-size:1rem}.sp-add input:focus{outline:0;border-color:var(--mango);background:var(--surface)}
 #splitForm .sp-needs:not([hidden]),#spEmpty:not([hidden]){display:flex;flex-direction:column;gap:14px}
 a.as-btn{color:inherit;text-decoration:none}
+
+/* ===== v19: calmer home — countdown before the trip, "today" during it ===== */
+.hello-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hello-sub{color:var(--muted);font-weight:800;font-size:.95rem}
+#v-home>*{order:10}
+#v-home>.hello-row,#v-home>.home-clock{order:0}
+#v-home #pass{order:1}#v-home #alertCard{order:2}#v-home #todayCard{order:3}#v-home #homeNext{order:3}#v-home #wxCard{order:4}#v-home #visaCard{order:4}
+#v-home #prepMapCard{order:5}#v-home #bkSec{order:6}#v-home #homeJournalCard{order:7}#v-home #weekCard{order:8}
+#v-home.ph-trip #todayCard{order:1}#v-home.ph-trip #homeNext{order:2}#v-home.ph-trip #wxCard{order:3}#v-home.ph-trip #alertCard{order:4}#v-home.ph-trip #visaCard{order:4}
+#v-home.ph-trip #pass{order:5}#v-home.ph-trip #weekCard{order:6}#v-home.ph-trip #homeJournalCard{order:7}#v-home.ph-trip #bkSec{order:8}
+.pass-prog{display:none;font-weight:700;font-size:.85rem;opacity:.8;margin-top:4px}
+#v-home.ph-trip .pass-grid,#v-home.ph-trip .pass-stub{display:none}
+#v-home.ph-trip .pass-prog{display:block}
+#v-home.ph-trip .pass-top{padding-bottom:16px}
+.today{gap:8px}
+.today-lbl{color:var(--muted);font-weight:700;font-size:.9rem}
+.today-big{font-family:var(--display);font-size:2.4rem;line-height:1;color:var(--ink)}
+.today-big.over{color:var(--bad)}
+.today-big small{font-family:var(--body);font-size:.9rem;color:var(--muted);font-weight:700}
+.today .meter{height:7px;border-radius:7px;background:var(--sunk);overflow:hidden}
+.today .meter i{display:block;height:100%;background:var(--mango);border-radius:7px}
+.today .row-btns{margin-top:4px}
+/* notebook lines instead of boxes */
+.nb{display:flex;flex-direction:column}
+.nb-row,.wx-box>summary{display:flex;align-items:center;gap:10px;width:100%;padding:11px 2px;border:0;border-bottom:1.5px dashed var(--line);background:none;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.nb-row .bk-i{font-size:1.15rem;width:24px}
+.nb-t{flex:1;min-width:0;font-weight:600}
+.nb-go{color:var(--muted);font-weight:800;font-size:1.2rem}
+.wx-box{display:block}
+.wx-box[hidden]{display:none}
+.wx-box>summary{list-style:none;font-weight:600}
+.wx-box>summary::-webkit-details-marker{display:none}
+.wx-box>summary .i{width:20px;height:20px;color:var(--muted);flex:none}
+.wx-box>summary>span:nth-child(2){flex:1;min-width:0}
+.wx-box.note>summary{cursor:default;color:var(--muted)}
+.wx-box.note>summary>span{flex:1}
+.wx-ic{font-size:1.25rem;width:24px;text-align:center}
+.wx-more{color:var(--muted);font-weight:700;font-size:.8rem}
+.wx-more::after{content:" ⌄"}
+.wx-box[open] .wx-more::after{content:" ⌃"}
+.wx-box .wx{margin:10px 0 4px}
+.nb-sec{display:flex;flex-direction:column}
+.nb-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.nb-h h2{font-family:var(--hand);font-size:1.9rem;line-height:1}
+.nb-sec .bk{padding-inline:2px}
+.nb-sec .page-t{padding:10px 2px}
