@@ -35,6 +35,15 @@
   .ad-chart em{font-style:normal;font-size:.7rem;font-weight:800;color:var(--muted)}
   .ad-days{display:flex;gap:5px;padding:4px 12px 0;font-size:.62rem;color:var(--muted);font-weight:700}
   .ad-days span{flex:1;text-align:center}
+  .ad-users{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:2px 16px;box-shadow:var(--lift)}
+  .ad-u{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px dashed var(--line)}
+  .ad-u:first-child{border:0}
+  .ad-u .who{min-width:0}
+  .ad-u .who b{display:block;font-weight:800}
+  .ad-u .who span{display:block;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+  .ad-u .when{text-align:left;font-size:.8rem;color:var(--muted);font-weight:700;white-space:nowrap}
+  .ad-u .tag{display:inline-block;font-size:.72rem;font-weight:800;padding:1px 8px;border-radius:20px;background:var(--lagoon-soft);color:var(--lagoon);margin-top:3px}
+  .ad-u .tag.no{background:var(--line);color:var(--muted)}
   .ad-msg{text-align:center;padding:60px 10px;color:var(--muted);font-weight:700}
   .ad-note{color:var(--muted);font-size:.88rem;margin-top:22px;line-height:1.6}
   @media (max-width:380px){.ad-big{grid-template-columns:repeat(2,1fr)}}
@@ -57,15 +66,22 @@
   async function load() {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return msg("צריך להתחבר לאפליקציה קודם.", true);
-    const { data: d, error } = await sb.rpc("app_stats");
+    const [{ data: d, error }, us] = await Promise.all([sb.rpc("app_stats"), sb.rpc("app_users")]);
     if (error) return msg(error.code === "42501" ? "הדף הזה פתוח רק למנהל האפליקציה." : navigator.onLine ? "לא הצלחנו לטעון. נסו שוב בעוד רגע." : "אין חיבור לאינטרנט.");
     const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
     const days = d.daily || [], max = Math.max(1, ...days.map(x => x.n));
     const big = (v, l, s) => el("div", { class: "ad-n" }, el("b", { text: n(v) }), el("span", { text: l }), s ? el("small", { text: s }) : null);
     const row = (l, v) => el("div", {}, el("span", { text: l }), el("b", { text: v }));
+    const ago = v => { if (!v) return "—"; const days = Math.floor((Date.now() - new Date(v)) / 864e5); return days < 1 ? "היום" : days === 1 ? "אתמול" : days < 30 ? `לפני ${days} ימים` : new Date(v).toLocaleDateString("he-IL", { day: "numeric", month: "numeric", year: "2-digit" }); };
+    const list = Array.isArray(us.data) ? us.data : [];
+    const people = list.length ? el("div", { class: "ad-users" }, ...list.map(u => el("div", { class: "ad-u" },
+      el("div", { class: "who" }, el("b", { text: u.name || "בלי שם" }), el("span", { dir: "ltr", text: u.email || "" }),
+        !u.confirmed ? el("span", { class: "tag no", text: "לא אישר את המייל" }) : u.trip ? el("span", { class: "tag", text: "הגדיר טיול" }) : null),
+      el("div", { class: "when" }, "הצטרף ", ago(u.joined), el("br"), "פעיל ", ago(u.lastSeen)))))
+      : el("p", { class: "ad-note", text: us.error ? "את רשימת המשתמשים לא הצלחנו לטעון." : "עוד אין משתמשים." });
     out.replaceChildren(
       el("h1", { text: "נתוני שימוש" }),
-      el("p", { class: "sub", text: "רק מספרים. לא רואים מה מישהו שמר." }),
+      el("p", { class: "sub", text: "גלוי רק לך. לא רואים מה מישהו שמר." }),
       el("div", { class: "ad-big" },
         big(d.users, "נרשמו בסך הכל", d.new7 ? `+${n(d.new7)} השבוע` : null),
         big(d.active7, "השתמשו השבוע", pct(d.active7, d.users) + " מהמשתמשים"),
@@ -73,6 +89,8 @@
       el("h2", { text: "הרשמות ב-14 הימים האחרונים" }),
       el("div", { class: "ad-chart", "aria-label": "הרשמות לפי יום" }, ...days.map(x => el("div", { title: `${x.d}: ${x.n}` }, x.n ? el("em", { text: x.n }) : null, el("i", { style: `height:${x.n / max * 100}%` })))),
       el("div", { class: "ad-days" }, ...days.map((x, k) => el("span", { text: k % 2 ? "" : new Date(x.d + "T00:00").toLocaleDateString("he-IL", { day: "numeric", month: "numeric" }) }))),
+      el("h2", { text: `מי נרשם (${n(list.length)})` }),
+      people,
       el("h2", { text: "במה משתמשים" }),
       el("div", { class: "ad-list" },
         row("הגדירו טיול", `${n(d.withTrip)} (${pct(d.withTrip, d.users)})`),
