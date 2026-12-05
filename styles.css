@@ -847,3 +847,11 @@ a.as-btn{color:inherit;text-decoration:none}
 .dv-body iframe{width:100%;height:100%;border:0;background:#fff}
 
 #statsUsers{font-family:var(--display);font-size:1.4rem;font-weight:400}
+
+.adm-users{padding:2px 16px 8px;border-top:1px dashed var(--line)}
+.adm-u{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--line)}
+.adm-u:first-child{border:0}
+.adm-u div{min-width:0}.adm-u b{display:block;font-size:.95rem}
+.adm-u small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.adm-u>small{white-space:nowrap;font-weight:700}
+.adm-more{display:block;padding:8px 0 2px;font-weight:800;color:var(--lagoon);text-decoration:none}

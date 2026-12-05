@@ -1606,7 +1606,12 @@ function showApp(){
 async function checkAdmin(){const k="bp:admin:"+user.id;try{$("statsLink").hidden=localStorage.getItem(k)!=="1"}catch(e){}
   try{const n=localStorage.getItem(k+":n");if(n)showUsers(JSON.parse(n))}catch(e){}
   try{const {data,error}=await sb.rpc("is_app_admin");if(error)return;$("statsLink").hidden=!data;try{localStorage.setItem(k,data?"1":"0")}catch(e){}
-    if(data){const r=await sb.rpc("app_stats");if(!r.error&&r.data){const v={u:r.data.users,w:r.data.new7};showUsers(v);try{localStorage.setItem(k+":n",JSON.stringify(v))}catch(e){}}}}catch(e){}}
+    if(data){loadAdminUsers();const r=await sb.rpc("app_stats");if(!r.error&&r.data){const v={u:r.data.users,w:r.data.new7};showUsers(v);try{localStorage.setItem(k+":n",JSON.stringify(v))}catch(e){}}}}catch(e){}}
+async function loadAdminUsers(){try{const {data,error}=await sb.rpc("app_users");if(error||!Array.isArray(data))return;
+  const ago=v=>{if(!v)return"";const d=Math.floor((Date.now()-new Date(v))/864e5);return d<1?"היום":d===1?"אתמול":`לפני ${d} ימים`};
+  const box=$("adminUsers"),top=data.slice(0,8);box.hidden=!top.length;
+  box.replaceChildren(...top.map(u=>el("div",{class:"adm-u"},el("div",{},el("b",{text:u.name||"בלי שם"}),el("small",{dir:"ltr",text:u.email||""})),el("small",{text:"הצטרף "+ago(u.joined)}))),
+    ...(data.length>top.length?[el("a",{class:"adm-more",href:"stats.html",text:`לכל ${fmt(data.length)} המשתמשים ←`})]:[]))}catch(e){}}
 function showUsers(v){$("statsUsers").textContent=fmt(v.u||0);$("statsSub").textContent=v.w?`+${fmt(v.w)} השבוע · רק לך`:"גלוי רק לך"}
 
 /* ================= boot ================= */
@@ -1624,5 +1629,7 @@ sb.auth.onAuthStateChange((event,session)=>{
   if(user){if(mode!=="newpass")showApp()}
   else{booted=null;showAuth("in")}
 });
-if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded&&!sheetKind){reloaded=true;location.reload()}});
+  addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")r.update().catch(()=>{})})}).catch(()=>{}))}
 })();
