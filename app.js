@@ -1533,8 +1533,11 @@ function showApp(){
   $("auth").hidden=true;$("app").hidden=false;
   if(booted===user.id)return;booted=user.id;
   S={...DEFAULT_SETTINGS};tasks=[];expenses=[];income=[];docs=[];trips=[];loaded=false;$("barcode").replaceChildren();
-  loadCache();renderAll();route();loadAll();fetchLive();
+  loadCache();renderAll();route();loadAll();fetchLive();checkAdmin();
 }
+// owner-only link to the usage numbers (the server decides; this only shows or hides the link)
+async function checkAdmin(){const k="bp:admin:"+user.id;try{$("statsLink").hidden=localStorage.getItem(k)!=="1"}catch(e){}
+  try{const {data,error}=await sb.rpc("is_app_admin");if(error)return;$("statsLink").hidden=!data;try{localStorage.setItem(k,data?"1":"0")}catch(e){}}catch(e){}}
 
 /* ================= boot ================= */
 function setOnline(){$("offline").hidden=navigator.onLine}

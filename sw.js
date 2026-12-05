@@ -1,5 +1,5 @@
 // App-shell cache: the app opens offline; data requests always go to the network.
-const CACHE = "backpack-v17";
+const CACHE = "backpack-v18";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "vendor/supabase.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

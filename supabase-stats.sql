@@ -53,3 +53,10 @@ grant execute on function public.app_stats() to authenticated;
 
 -- the app owner
 insert into public.app_admins (user_id) values ('f97aa0ca-a1b5-464e-b318-6085e47e1b73') on conflict do nothing;
+
+-- lets the app show the "usage numbers" link only to the owner
+create or replace function public.is_app_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$ select exists (select 1 from public.app_admins where user_id = auth.uid()) $$;
+revoke all on function public.is_app_admin() from public, anon;
+grant execute on function public.is_app_admin() to authenticated;

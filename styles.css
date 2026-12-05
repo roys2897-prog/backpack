@@ -777,3 +777,4 @@ body.book-open{overflow:hidden}
 .privacy a{color:inherit;font-weight:800}
 .sp-add input{background:var(--sunk);border:2px solid transparent;border-radius:12px;padding:9px 12px;font-size:1rem}.sp-add input:focus{outline:0;border-color:var(--mango);background:var(--surface)}
 #splitForm .sp-needs:not([hidden]),#spEmpty:not([hidden]){display:flex;flex-direction:column;gap:14px}
+a.as-btn{color:inherit;text-decoration:none}
