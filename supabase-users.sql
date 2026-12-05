@@ -23,3 +23,6 @@ begin
 end $$;
 revoke all on function public.app_users() from public, anon;
 grant execute on function public.app_users() to authenticated;
+
+-- second owner account (run 2026-12-05)
+insert into public.app_admins (user_id) select id from auth.users where lower(email) = 'roys2897@gmail.com' on conflict do nothing;
